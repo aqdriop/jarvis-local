@@ -469,8 +469,8 @@
     stars();
     pump(); // los sucesos se reciben también durante la intro
     addMessage('nova', 'Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.');
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (config.interfaz.intro && !still) {
+    // Solo manda el interruptor de Nova: muchos Windows tienen las animaciones del sistema apagadas.
+    if (config.interfaz.intro) {
       const intro = window.NovaIntro.play(window.NovaDemo?.introOptions);
       document.body.classList.remove('waiting');
       await intro;

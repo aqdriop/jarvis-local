@@ -68,6 +68,9 @@ def ui():
         try:
             window.events.loaded.wait(30)
             js("window.__errors = []; window.addEventListener('error', e => window.__errors.push(e.message))")
+            results["webgl2"] = js("!!document.createElement('canvas').getContext('webgl2')")
+            results["reducido"] = js("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            note(str(results))
             wait_js("!document.getElementById('intro').hidden", 20)
             # Fotogramas por segundo que consigue la intro en esta máquina (sin GPU).
             js("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f) })()")
