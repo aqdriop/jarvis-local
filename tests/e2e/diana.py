@@ -28,7 +28,7 @@ zone = tk.Label(root, text="ZONA", bg="#333333", fg="white", width=40, height=2)
 zone.pack(pady=4)
 start = [0]
 zone.bind("<ButtonPress-1>", lambda e: start.__setitem__(0, e.x_root))
-zone.bind("<ButtonRelease-1>", lambda e: state.__setitem__("arrastre", e.x_root - start[0]))
+zone.bind("<ButtonRelease-1>", lambda e: state.__setitem__("arrastre", max(state["arrastre"], e.x_root - start[0])))
 zone.bind("<Double-Button-1>", lambda e: press("dobles"))
 root.bind_all("<MouseWheel>", lambda e: state.__setitem__("rueda", state["rueda"] + e.delta))
 entry.bind("<Return>", lambda e: press("enter"))

@@ -89,7 +89,7 @@ def perform(diana, hotkey=True):
 def expected(state):
     got = {k: state[k] for k in ("texto", "azul", "enter", "dobles", "rueda", "arrastre")}
     assert got["texto"] == TEXT and got["azul"] == 1 and got["enter"] == 1 and got["dobles"] == 1, got
-    assert got["rueda"] == -360 and abs(state["cajas"]["zona"][2]) > 0, got
+    assert got["rueda"] == -360 and 150 <= got["arrastre"] <= 170, got
     return got
 
 
