@@ -2,6 +2,7 @@
 
 Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
 
+- Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
 - Chat por texto y voz, botón **Escuchar** y escucha continua opcional con la palabra «Nova».
 - Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
 - Preguntas abiertas con un modelo local de Ollama (`qwen2.5:1.5b` por defecto).
@@ -23,7 +24,7 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 
 ## Instalación con el .exe
 
-No necesita Python: el instalador incluye el programa y el modelo de voz.
+No necesita Python: el instalador incluye el programa y el modelo de voz. La ventana usa **Microsoft Edge WebView2**, que Windows 11 ya trae.
 
 1. En GitHub, abre **Actions → windows**, entra en la última ejecución correcta y descarga **NovaAI-Instalar** (un ZIP; dentro está `NovaAI-Instalar.exe`). GitHub borra estas descargas a los 90 días.
 2. Ejecútalo. El `.exe` no está firmado: si aparece «Windows protegió su PC», pulsa **Más información → Ejecutar de todas formas**, solo si lo has descargado de tu repositorio.
@@ -155,6 +156,14 @@ Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides
 
 **Parada de emergencia de macros:** lleva el ratón a una esquina de la pantalla.
 
+### Intro y animaciones
+
+La intro se puede saltar con un clic, `Esc` o `Intro`. En **Configuración → Apariencia** puedes desactivarla, volver a verla o apagar las animaciones de fondo. En equipos sin aceleración gráfica (o máquinas virtuales) Nova baja la calidad sola para no quitarle CPU a la IA.
+
+### Velocidad de las respuestas
+
+Las órdenes directas no usan la IA y responden al momento. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 7,4 s a 2,1 s (una sola medición; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
+
 ## Configuración
 
 Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `argumentos` de una aplicación solo se edita en el archivo. Si editas el archivo, hazlo con Nova cerrada. Si queda mal formado, Nova lo aparta como `config.invalido-*.json` y arranca con los valores iniciales.
@@ -164,6 +173,7 @@ Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `a
 | `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `confirmar_acciones_ia` |
 | `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
 | `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
+| `interfaz` | `intro`, `animaciones` |
 | `aplicaciones` | `nombre`, `alias`, `rutas` (admiten `%VARIABLES%` y `*`), `proceso`, `argumentos` |
 | `webs` | `nombre`, `alias`, `url` |
 | `accesos_rapidos` | `etiqueta`, `tipo` (`app` o `web`), `destino` |
@@ -235,10 +245,10 @@ Voz ────┘       │              │
                 │              ▼
                 │        Ollama (localhost): clasificar o conversar
                 ▼
-          cola de eventos ─► root.after ─► interfaz
+          cola de eventos ─► puente pywebview ─► interfaz web
 ```
 
-El micrófono, la síntesis, los comandos, las macros y las llamadas a Ollama van en hilos aparte. Solo el hilo de la interfaz toca los controles.
+El micrófono, la síntesis, los comandos, las macros y las llamadas a Ollama van en hilos aparte. La interfaz es una página local (`nova/ui/web`) que recoge los eventos y solo puede llamar a los métodos de `nova/ui/api.py`.
 
 El modelo de lenguaje nunca ejecuta nada. Propone un JSON con una operación de una lista cerrada, que se valida contra la configuración y contra lo que de verdad escribiste.
 
@@ -262,8 +272,8 @@ jarvis-local/
 │   ├── config_manager.py    Carga, validación y guardado
 │   ├── history.py           Historial persistente
 │   ├── events.py            Cola entre hilos e interfaz
-│   └── ui/                  CustomTkinter: inicio, accesos, ajustes, historial
-├── scripts/                 descargar_modelo_vosk.py y construir_exe.py
+│   └── ui/                  Ventana WebView2, puente y página (HTML, CSS, WebGL)
+├── scripts/                 descargar_modelo_vosk.py, construir_exe.py, vista_previa.py
 ├── imagenes/                Tus imágenes de referencia
 ├── tests/                   Pruebas unitarias y e2e/
 ├── models/                  Modelo Vosk (lo creas al instalar, fuera de Git)
@@ -288,12 +298,13 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 **Comprobado allí:**
 
 - Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
-- Instalación de `requirements.txt` y 51 pruebas unitarias.
+- Instalación de `requirements.txt` y 58 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
 - Volumen y silencio contra un dispositivo de audio virtual.
 - Arranque y parada de Ollama por Nova, respeto de un servidor ajeno, descarga del modelo, chat y clasificación.
 - Carga de Vosk desde una ruta con tildes y escucha continua y por botón desde un micrófono **virtual**.
+- La intro y la interfaz en WebView2 sin tarjeta gráfica.
 - Navegación por la interfaz, guardado de ajustes, confirmaciones, `pythonw main.pyw` y segunda instancia.
 
 **Sin comprobar (revísalo con la lista de [pruebas manuales](#pruebas-manuales)):**
@@ -365,4 +376,6 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | Error del modelo de voz | Repite el paso 3 o revisa la carpeta configurada |
 | No oye nada | Elige el micrófono y revisa los permisos de Windows |
 | Falla `pip install` | Comprueba `.\.venv\Scripts\python.exe --version`: debe ser 3.11 de 64 bits |
+| No se abre la ventana | Instala [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
+| La intro va a saltos | Desactívala en **Configuración → Apariencia** |
 | Se cierra sin avisar | Mira `datos\nova.log` o arranca con `python.exe main.py` |

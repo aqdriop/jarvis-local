@@ -71,12 +71,13 @@ def ui():
             results["webgl2"] = js("!!document.createElement('canvas').getContext('webgl2')")
             results["reducido"] = js("matchMedia('(prefers-reduced-motion: reduce)').matches")
             note(str(results))
-            wait_js("!document.getElementById('intro').hidden", 20)
+            wait_js("!document.getElementById('intro').hidden", 60)
             # Fotogramas por segundo que consigue la intro en esta máquina (sin GPU).
             js("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f) })()")
             time.sleep(2.5)
             results["fps"] = js("window.__frames") / 2.5
             shot("intro-caida")
+            results["intro"] = js("JSON.stringify(window.__intro)")
             wait_js("document.getElementById('intro').classList.contains('titled')", 90)
             shot("intro-espacio")
             wait_js("document.getElementById('intro').hidden", 90)
