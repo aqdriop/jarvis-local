@@ -185,6 +185,25 @@ Los alias como «estudio de juegos» existen porque el modelo de voz pequeño no
 
 ## Macros
 
+### Grabar una macro (lo más fácil)
+
+1. En **Accesos y macros**, pulsa **● Grabar macro**. Nova se minimiza.
+2. Haz los pasos como siempre: clics, dobles clics, arrastrar, rueda, mover el ratón y teclear.
+3. Pulsa **Ctrl + Mayús + F9** (o vuelve a Nova y pulsa **Terminar grabación**).
+4. Ponle nombre y guarda. Para repetirla, pulsa **▶ Ejecutar** o di «ejecuta la macro» y su nombre.
+
+Conviene saber:
+
+- **No grabes contraseñas:** lo tecleado se guarda como texto en `config.json`.
+- Los clics se repiten en las mismas coordenadas. Nova vuelve a poner la ventana donde estaba, pero si el contenido cambia (una lista que se desplaza, otra resolución o escala) pueden caer en otro sitio.
+- Para que la macro abra el programa, ábrelo durante la grabación, o empieza con él ya abierto y déjalo así al ejecutarla.
+- **Para detenerla**, mueve el ratón mientras Nova lo está moviendo, pulsa **Cancelar** o llévalo a una esquina.
+- En los clics grabados Nova no sabe qué botón es: solo confirma al empezar. Marca con `"critico": true` los pasos delicados.
+- Las teclas mantenidas a la vez (por ejemplo, W y espacio) se repiten una detrás de otra. No se graban las ventanas de administrador.
+- Máximo 5 minutos por grabación.
+
+### Editar a mano
+
 Se editan en **Configuración → Macros** (JSON) o en `config.json`.
 
 ```json
@@ -206,12 +225,15 @@ Se editan en **Configuración → Macros** (JSON) o en `config.json`.
 | `abrir_app` | `app` | |
 | `abrir_web` | `url` (http o https) | |
 | `esperar` | `segundos` (máximo 600) | |
-| `esperar_ventana` | `titulo` (texto o lista) | `timeout`, `activar` |
-| `teclas` | `teclas` (`"ctrl+s"`) | `ventana` |
+| `esperar_ventana` | `titulo` (texto o lista) | `timeout`, `activar`, `posicion`, `maximizada` |
+| `teclas` | `teclas` (`"ctrl+s"`) | `ventana`, `duracion` (mantener) |
 | `escribir` | `texto` (máximo 5000 caracteres) | `ventana` |
-| `clic` | `x`, `y` | `boton`, `clics`, `ventana` |
+| `clic` | `x`, `y` | `boton`, `clics`, `modificadores`, `ventana` |
 | `clic_imagen` | `imagen` | `timeout`, `confianza` (0.5 a 1), `ventana` |
 | `captura` | | |
+| `mover` | `puntos` (`[[ms, x, y], …]`) | |
+| `arrastrar` | `puntos` | `boton`, `modificadores`, `ventana` |
+| `rueda` | `x`, `y`, `muescas` (negativo: abajo) | `horizontal`, `ventana` |
 | `confirmar` | `mensaje` | |
 
 Todos los pasos admiten además `descripcion` y `critico`.
@@ -268,6 +290,7 @@ jarvis-local/
 │   ├── voice.py             Micrófono, Vosk y pyttsx3
 │   ├── actions.py           Aplicaciones, webs, volumen, capturas, ventanas
 │   ├── macro_engine.py      Validación y ejecución de macros
+│   ├── recorder.py          Grabador de ratón y teclado
 │   ├── win32.py             Llamadas a la API de Windows
 │   ├── config_manager.py    Carga, validación y guardado
 │   ├── history.py           Historial persistente
@@ -298,8 +321,9 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 **Comprobado allí:**
 
 - Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
-- Instalación de `requirements.txt` y 58 pruebas unitarias.
+- Instalación de `requirements.txt` y 72 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
+- Grabación real de ratón y teclado y repetición con la ventana movida de sitio, también desde el botón.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
 - Volumen y silencio contra un dispositivo de audio virtual.
 - Arranque y parada de Ollama por Nova, respeto de un servidor ajeno, descarga del modelo, chat y clasificación.

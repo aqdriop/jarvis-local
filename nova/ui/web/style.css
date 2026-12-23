@@ -297,3 +297,4 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 .rec-pulse { display: grid; place-items: center; height: 70px; }
 .rec-pulse i { width: 34px; height: 34px; border-radius: 50%; background: var(--red); animation: rec 1.4s ease-out infinite; }
 @keyframes rec { from { box-shadow: 0 0 0 0 rgba(255, 80, 120, .7); } to { box-shadow: 0 0 0 26px rgba(255, 80, 120, 0); } }
+.dialog.glass { background: rgba(16, 18, 48, .98); }  /* legible también sin desenfoque */
