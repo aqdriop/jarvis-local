@@ -263,7 +263,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 
 **Comprobado allí:**
 
-- Instalación de `requirements.txt` y 50 o más pruebas unitarias.
+- Instalación de `requirements.txt` y 51 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
 - Volumen y silencio contra un dispositivo de audio virtual.
@@ -280,13 +280,13 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 
 ### Precisión de voz medida
 
-Con tres voces sintéticas en español y 14 órdenes por voz. No equivale a tu voz.
+Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen la variación entre ejecuciones. No equivale a tu voz.
 
 | Voz | Botón «Escuchar» | Continua con «Nova» | Activaciones falsas |
 |---|---|---|---|
-| España 1 | 13/14 | 5/14 | 0/8 |
-| España 2 | 13/14 | 13/14 | 0/8 |
-| México | 12/14 | 10/14 | 0/8 |
+| España 1 | 12–13 de 14 | 5–7 de 14 | 0/8 |
+| España 2 | 12–13 de 14 | 13 de 14 | 0/8 |
+| México | 12 de 14 | 10 de 14 | 0/8 |
 
 ## Limitaciones conocidas
 
