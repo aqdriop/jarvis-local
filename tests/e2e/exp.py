@@ -1,147 +1,93 @@
-import json, subprocess, sys, tempfile, threading, time, wave
+import gc, sys, tempfile, threading, time, wave
 from pathlib import Path
-from common import ROOT, check, finish, note
-from nova import win32
+from common import check, finish, note
+import comtypes
+comtypes.CoInitialize()
+import pyttsx3
 
-work = Path(tempfile.mkdtemp())
+TEXTS = ["this is the first test sentence", "and this is the second test sentence", "finally the third sentence"]
 
 
-def typing():
-    log = work / "keys.json"
-    script = work / "k.py"
-    script.write_text(
-        "import tkinter as tk, json, sys\n"
-        "r=tk.Tk(); r.title('Teclas'); e=tk.Entry(r,width=60); e.pack(); L=[]\n"
-        "e.bind('<KeyPress>', lambda ev: L.append([ev.keysym, ev.char, ev.keycode]))\n"
-        "def d():\n    open(sys.argv[1],'w').write(json.dumps({'t':e.get(),'k':L})); r.after(200,d)\n"
-        "e.focus_force(); d(); r.mainloop()\n")
+def timed(speak):
     out = []
-    for text in ("ab!cd", "a ¡Año! ¿ü? @# x", "hola {}[]\\|€ fin", "x 😀 y"):
-        process = subprocess.Popen([sys.executable, str(script), str(log)])
-        time.sleep(2)
-        window = next(w for w in win32.list_windows() if w.title == "Teclas")
-        win32.activate_window(window.handle)
-        time.sleep(0.5)
-        for char in text:
-            win32.type_character(char)
-            time.sleep(0.02)
-        time.sleep(1.5)
-        data = json.loads(log.read_text())
-        out.append(f"\n  {text!r} -> {data['t']!r} teclas={data['k'][:12]}")
-        process.kill()
-    return "".join(out)
-
-
-def notepad():
-    import pyautogui
-    import tkinter as tk
-
-    text = "Hola! ¿Qué tal? ¡Año nuevo, pingüino! @#{}€ 😀 fin."
-    process = subprocess.Popen(["notepad.exe"])
-    time.sleep(3)
-    window = next(w for w in win32.list_windows() if "Notepad" in w.title)
-    win32.activate_window(window.handle)
-    time.sleep(0.5)
-    for char in text:
-        win32.type_character(char)
-        time.sleep(0.01)
-    time.sleep(1)
-    pyautogui.hotkey("ctrl", "a")
-    pyautogui.hotkey("ctrl", "c")
-    time.sleep(0.5)
-    root = tk.Tk()
-    got = root.clipboard_get()
-    root.destroy()
-    process.kill()
-    return f"igual={got == text} {got!r}"
-
-
-def audio():
-    import pyttsx3
-    from nova.voice import list_microphones
-
-    engine = pyttsx3.init()
-    out = [str(list_microphones())]
-    for text in ("first test sentence", "second test sentence", "third one"):
+    for text in TEXTS:
         start = time.monotonic()
-        done = threading.Event()
-        threading.Timer(20, lambda: done.is_set() or (note("  runAndWait colgado >20s"), finish("exp"))).start()
+        speak(text)
+        out.append(round(time.monotonic() - start, 2))
+    return out
+
+
+def fresh_engine():
+    def speak(text):
+        engine = pyttsx3.Engine()
         engine.say(text)
         engine.runAndWait()
-        done.set()
-        out.append(f"{time.monotonic() - start:.2f}s")
-    return " ".join(out)
+        del engine
+        gc.collect()
+    return timed(speak)
 
 
-def volume():
-    from nova.actions import SystemActions
+def fresh_with_stop():
+    words = []
 
-    actions = SystemActions(None)
+    def speak(text):
+        engine = pyttsx3.Engine()
+
+        def on_word(*args, **kwargs):
+            words.append(1)
+            if "second" in text and len(words) > 3:
+                engine.stop()
+
+        words.clear()
+        engine.connect("started-word", on_word)
+        engine.say(text + " with many many many many more words at the end of it")
+        engine.runAndWait()
+        note(f"   palabras={len(words)}")
+    return timed(speak)
+
+
+def to_file_then_play():
+    import winsound
+
+    engine = pyttsx3.Engine()
+    folder = Path(tempfile.mkdtemp(prefix="ñ "))
     out = []
-    for call in (lambda: actions.change_volume(level=40), lambda: actions.change_volume(delta=15),
-                 lambda: actions.set_mute(True), lambda: actions._endpoint().GetMute(),
-                 lambda: actions.set_mute(False), lambda: actions._endpoint().GetMasterVolumeLevelScalar()):
-        try:
-            out.append(str(call()))
-        except Exception as exc:
-            out.append(repr(exc))
-    return " | ".join(out)
+    for index, text in enumerate(TEXTS):
+        path = folder / f"{index}.wav"
+        start = time.monotonic()
+        engine.save_to_file(text, str(path))
+        engine.runAndWait()
+        synth = time.monotonic() - start
+        with wave.open(str(path)) as audio:
+            duration = audio.getnframes() / audio.getframerate()
+        winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        out.append((round(synth, 2), round(duration, 2)))
+    return out
 
 
-def vosk():
-    import vosk as v
-    import speech_recognition as sr
+def raw_sapi():
+    import comtypes.client
 
-    target = work / "modelo ñ"
-    subprocess.run([sys.executable, str(ROOT / "scripts/descargar_modelo_vosk.py"), str(target)], check=True)
+    voice = comtypes.client.CreateObject("SAPI.SpVoice")
+
+    def speak(text):
+        voice.Speak(text, 1)
+        while not voice.WaitUntilDone(50):
+            pass
+    return timed(speak)
+
+
+def guard():
+    note("  COLGADO")
+    finish("exp")
     import os
-    previous = os.getcwd()
-    os.chdir(target / "vosk-model-small-es-0.42")
-    try:
-        model = v.Model(".")
-    finally:
-        os.chdir(previous)
-    words = "nova noba noa noah youtube roblox google github silencia silenciar ejecuta studio estudio visual code"
-    note("  vocabulario: " + " ".join(f"{w}={model.vosk_model_find_word(w)}" for w in words.split()))
-    piper = work / "piper"
-    piper.mkdir()
-    voices = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "es_MX-claude-high"]
-    for voice in voices:
-        subprocess.run([sys.executable, "-m", "piper.download_voices", voice, "--data-dir", str(piper)], check=True)
-
-    def pcm(voice, text):
-        path = work / "a.wav"
-        subprocess.run([sys.executable, "-m", "piper", "-m", str(piper / f"{voice}.onnx"), "-f", str(path), "--", text],
-                       check=True, capture_output=True)
-        with sr.AudioFile(str(path)) as source:
-            data = sr.Recognizer().record(source).get_raw_data(convert_rate=16000, convert_width=2)
-        return b"\0" * 16000 + data + b"\0" * 16000
-
-    def run(data, grammar=None):
-        args = (model, 16000) if grammar is None else (model, 16000, json.dumps(grammar))
-        rec = v.KaldiRecognizer(*args)
-        rec.SetWords(True)
-        rec.AcceptWaveform(data)
-        return json.loads(rec.FinalResult())
-
-    positives = ["nova abre youtube", "nova, sube el volumen", "nova toma una captura", "nova", "oye nova qué hora es",
-                 "Nova. Abre el bloc de notas", "abre google", "abre roblox", "abre youtube", "silencia",
-                 "ejecuta la macro nota de prueba", "silencia el sonido", "abre roblox studio"]
-    negatives = ["no va a llover hoy", "no abras youtube", "mañana vamos al parque", "una novela nueva",
-                 "no sé qué hacer", "la nueva versión ya salió", "eso no vale"]
-    for voice in voices:
-        for text in positives + negatives:
-            data = pcm(voice, text)
-            full = run(data).get("text", "")
-            line = f"  [{voice[:8]}] «{text}» libre={full!r}"
-            for name, grammar in (("g", ["nova", "[unk]"]), ("g2", ["nova", "no va", "no", "va", "[unk]"])):
-                result = run(data, grammar)
-                line += f" {name}={[(w['word'], round(w['conf'], 2)) for w in result.get('result', [])][:4]}"
-            note(line)
-    return "listo"
+    os._exit(1)
 
 
-for name, function in (("teclado Tk", typing), ("teclado Notepad", notepad), ("volumen", volume), ("vosk", vosk),
-                       ("audio", audio)):
+watchdog = threading.Timer(90, guard)
+watchdog.daemon = True
+watchdog.start()
+for name, function in (("motor nuevo", fresh_engine), ("motor nuevo + stop", fresh_with_stop),
+                       ("fichero+winsound", to_file_then_play), ("sapi directo", raw_sapi)):
     check(name, function)
 finish("exp")
