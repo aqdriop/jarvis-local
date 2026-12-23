@@ -98,7 +98,7 @@ class SystemActions:
         return AudioUtilities.GetSpeakers().EndpointVolume
 
     def change_volume(self, delta: int | None = None, level: int | None = None) -> str:
-        step = delta if delta is not None else 0
+        step = delta or 0
         try:
             endpoint = self._endpoint()
             current = round(endpoint.GetMasterVolumeLevelScalar() * 100)
@@ -106,16 +106,9 @@ class SystemActions:
             endpoint.SetMasterVolumeLevelScalar(new / 100, None)
             if new > 0 and step >= 0:
                 endpoint.SetMute(0, None)
-            return f"Volumen al {new} %."
         except Exception as exc:  # errores COM sin una jerarquía útil
-            if level is not None:
-                raise ActionError(f"No se pudo ajustar el volumen (¿hay un dispositivo de salida?): {exc}") from exc
-        try:  # alternativa: teclas multimedia (cada pulsación equivale a un 2 %)
-            for _ in range(max(1, abs(step) // 2)):
-                win32.press_media_key(0xAF if step > 0 else 0xAE)
-        except OSError as exc:
-            raise ActionError(str(exc)) from exc
-        return "He subido el volumen." if step > 0 else "He bajado el volumen."
+            raise ActionError(f"No se pudo ajustar el volumen (¿hay un dispositivo de salida?): {exc}") from exc
+        return f"Volumen al {new} %."
 
     def set_mute(self, mute: bool) -> str:
         try:

@@ -28,7 +28,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "microfono": "",
         "ruta_modelo_vosk": "models/vosk-model-small-es-0.42",
         "palabra_clave": "nova",
-        "variantes_palabra_clave": ["noba"],
+        "variantes_palabra_clave": ["noba", "no va"],
         "escucha_continua": False,
         "respuesta_hablada": True,
         "voz_tts": "",
@@ -43,7 +43,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "aplicaciones": {
         "vscode": {
             "nombre": "VS Code",
-            "alias": ["vs code", "vscode", "visual studio code", "code"],
+            "alias": ["vs code", "vscode", "visual studio code", "code", "editor de codigo"],
             "rutas": [
                 "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
                 "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe",
@@ -52,7 +52,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "roblox_studio": {
             "nombre": "Roblox Studio",
-            "alias": ["roblox studio", "estudio de roblox"],
+            "alias": ["roblox studio", "estudio de roblox", "estudio de juegos", "blog studio", "roble estudio"],
             "rutas": ["%LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxStudioBeta.exe"],
             "proceso": "RobloxStudioBeta.exe",
         },

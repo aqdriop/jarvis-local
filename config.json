@@ -11,7 +11,8 @@
     "ruta_modelo_vosk": "models/vosk-model-small-es-0.42",
     "palabra_clave": "nova",
     "variantes_palabra_clave": [
-      "noba"
+      "noba",
+      "no va"
     ],
     "escucha_continua": false,
     "respuesta_hablada": true,
@@ -31,7 +32,8 @@
         "vs code",
         "vscode",
         "visual studio code",
-        "code"
+        "code",
+        "editor de codigo"
       ],
       "rutas": [
         "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
@@ -43,7 +45,10 @@
       "nombre": "Roblox Studio",
       "alias": [
         "roblox studio",
-        "estudio de roblox"
+        "estudio de roblox",
+        "estudio de juegos",
+        "blog studio",
+        "roble estudio"
       ],
       "rutas": [
         "%LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxStudioBeta.exe"

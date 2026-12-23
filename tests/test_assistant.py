@@ -101,6 +101,12 @@ class AiValidationTests(unittest.TestCase):
         self.assertEqual(self.check(data, "abre algo divertido").action, "clarify")
         self.assertEqual(self.check(data, "quiero que abras malware.example").action, "open_web")
 
+    def test_common_small_model_mistakes(self):
+        macro = {"tipo": "accion", "accion": "ejecutar_macro", "objetivo": "calculadora"}
+        self.assertEqual(self.check(macro).action, "open_app")
+        search = {"tipo": "accion", "accion": "buscar_youtube", "objetivo": "youtube"}
+        self.assertEqual(self.check(search).action, "clarify")
+
     def test_prefilter(self):
         self.assertFalse(looks_like_action("¿Cómo se abre un fichero en Python?"))
         self.assertTrue(looks_like_action("me gustaría que abrieses el editor"))
@@ -112,6 +118,14 @@ class VoiceHelperTests(unittest.TestCase):
         self.assertEqual(split_wake_word("Nova", ["nova"]), "")
         self.assertIsNone(split_wake_word("abre youtube", ["nova"]))
         self.assertIsNone(split_wake_word("ayer vimos una supernova", ["nova"]))
+
+    def test_wake_word_as_vosk_hears_it(self):
+        words = ["nova", "noba", "no va"]
+        for heard, command in (("no va sube el volumen", "sube el volumen"), ("no va a abre youtube", "abre youtube"),
+                               ("oye no va a qué hora es", "qué hora es"), ("no va", "")):
+            self.assertEqual(split_wake_word(heard, words), command, heard)
+        for heard in ("no va a llover hoy", "no va a abrir youtube", "eso no va sube", "no abre youtube"):
+            self.assertIsNone(split_wake_word(heard, words), heard)
 
     def test_model_folder(self):
         root = temp_config(self).path.parent

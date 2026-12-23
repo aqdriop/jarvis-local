@@ -179,13 +179,6 @@ def lock_workstation() -> None:
         raise OSError("No se pudo bloquear el equipo.")
 
 
-def press_media_key(virtual_key: int) -> None:
-    if not IS_WINDOWS:
-        raise OSError("El control de volumen requiere Windows.")
-    user32.keybd_event(virtual_key, 0, 0, 0)
-    user32.keybd_event(virtual_key, 0, 2, 0)
-
-
 def create_kill_job(process) -> int | None:
     """Objeto de trabajo que termina el árbol completo, incluso si Nova falla."""
     handle = getattr(process, "_handle", None)

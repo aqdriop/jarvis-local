@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import queue
+import re
 import threading
 import time
 from pathlib import Path
@@ -36,6 +38,18 @@ def find_model_dir(value: str) -> Path:
     raise VoiceError(f"No hay un modelo de Vosk válido en «{base}». " + VOSK_HELP)
 
 
+def _open_model(vosk, path: Path):
+    """En Windows, Vosk no abre rutas con tildes o ñ; sí abre «.» dentro de la carpeta."""
+    if str(path).isascii():
+        return vosk.Model(str(path))
+    previous = os.getcwd()
+    try:
+        os.chdir(path)
+        return vosk.Model(".")
+    finally:
+        os.chdir(previous)
+
+
 class Transcriber:
     def __init__(self):
         self._model = None
@@ -52,19 +66,11 @@ class Transcriber:
             except ImportError as exc:
                 raise VoiceError("Falta la librería vosk (pip install -r requirements.txt).") from exc
             vosk.SetLogLevel(-1)
-            # Vosk puede fallar con tildes en Windows; la ruta relativa suele evitarlas.
-            name = str(path)
-            if not name.isascii():
-                try:
-                    relative = os.path.relpath(path)
-                    name = relative if relative.isascii() else name
-                except ValueError:
-                    pass
             try:
-                self._model = vosk.Model(name)
+                self._model = _open_model(vosk, path)
             except Exception as exc:
-                hint = " Muévelo a una ruta sin tildes, como C:\\NovaAI\\models." if not name.isascii() else ""
-                raise VoiceError(f"Vosk no pudo cargar el modelo de «{path}».{hint}") from exc
+                raise VoiceError(f"Vosk no pudo cargar el modelo de «{path}». Comprueba que la carpeta "
+                                 "esté completa; si sigue fallando, muévela a C:\\NovaAI\\models.") from exc
             self._path = path
 
     def transcribe(self, pcm16_mono_16k: bytes) -> str:
@@ -100,13 +106,51 @@ def list_microphones() -> list[tuple[int, str]]:
         audio.terminate()
 
 
+def has_output_device() -> bool:
+    try:
+        import pyaudio
+    except ImportError:
+        return True
+    audio = pyaudio.PyAudio()
+    try:
+        audio.get_default_output_device_info()
+        return True
+    except OSError:
+        return False
+    finally:
+        audio.terminate()
+
+
+_IMPERATIVES = re.compile(
+    r"(?:abre|abreme|cierra|sube|baja|pon|ponme|silencia|activa|quita|toma|haz|saca|captura|bloquea|"
+    r"ejecuta|ejecutada|lanza|inicia|busca|cancela|que hora|que dia|ayuda)\b"
+)
+
+
 def split_wake_word(text: str, words: list[str]) -> str | None:
-    """Orden que sigue a la palabra clave (puede ser vacía) o ``None`` si no aparece."""
+    """Orden que sigue a la palabra clave (puede ser vacía) o ``None`` si no aparece.
+
+    El modelo pequeño suele oír «Nova» como «no va». Las variantes de varias palabras
+    solo se aceptan solas o seguidas de una orden en imperativo, para que frases como
+    «no va a llover» o «no va a abrir» no activen nada.
+    """
     original = text.split()
-    wanted = {normalize(w) for w in words if w.strip()}
-    for position, word in enumerate(original[:3]):  # «oye nova …»
-        if normalize(word) in wanted:
-            return " ".join(original[position + 1:])
+    norm = [normalize(w) for w in original]
+    wanted = sorted((normalize(w).split() for w in words if normalize(w)), key=len)
+    for start in range(min(2, len(norm))):  # admite «oye nova …»
+        if start and norm[0] not in ("oye", "hey", "ok", "hola"):
+            break
+        for variant in wanted:
+            end = start + len(variant)
+            if norm[start:end] != variant:
+                continue
+            if len(variant) == 1:
+                return " ".join(original[end:])
+            if end < len(norm) and norm[end] == "a":
+                end += 1
+            rest = " ".join(original[end:])
+            if not rest or _IMPERATIVES.match(normalize(rest)):
+                return rest
     return None
 
 
@@ -200,7 +244,7 @@ class VoiceListener:
         recognizer = sr.Recognizer()
         recognizer.pause_threshold = 0.8
         words = [voz["palabra_clave"], *voz["variantes_palabra_clave"]]
-        awaiting_until = 0.0
+        awaiting_until, strict_wake = 0.0, True
         with sr.Microphone(device_index=self._device_index(voz["microfono"])) as source:
             if source.stream is None:
                 raise VoiceError("No se pudo abrir el micrófono.")
@@ -244,10 +288,13 @@ class VoiceListener:
                         self.on_command(remainder)
                     elif remainder == "":
                         awaiting_until = time.monotonic() + 8
+                        strict_wake = normalize(text.split()[-1]) in {normalize(w) for w in words}
                         self.on_state("aviso", "¿Sí? Dime.")
                     elif time.monotonic() < awaiting_until:
                         awaiting_until = 0.0
-                        self.on_command(text)
+                        # Si la activación fue dudosa («no va»), solo se aceptan órdenes.
+                        if strict_wake or _IMPERATIVES.match(normalize(text)):
+                            self.on_command(text)
                     # Sin palabra clave, lo oído se descarta y no se guarda.
         if not self._wanted():
             self.on_state("inactivo", "")
@@ -287,7 +334,7 @@ class Speaker:
         self._thread.join(timeout=2)
 
     def _run(self) -> None:
-        engine = None
+        """pyttsx3 2.99 enmudece al reutilizar el motor: se crea uno para cada frase."""
         try:
             try:
                 import comtypes
@@ -296,16 +343,8 @@ class Speaker:
             except ImportError:
                 pass
             import pyttsx3
-
-            engine = pyttsx3.init()
-            current = [0]
-
-            def on_word(*_args, **_kwargs):
-                if current[0] != self._generation:
-                    engine.stop()
-
-            engine.connect("started-word", on_word)
         except Exception as exc:
+            pyttsx3 = None
             self.on_warning(f"La voz de salida no está disponible: {exc}")
         while True:
             item = self._items.get()
@@ -313,25 +352,38 @@ class Speaker:
                 return
             generation, text = item
             try:
-                if engine is None:
+                if pyttsx3 is None:
                     if generation is None:
                         self.on_voices([])
-                    continue
-                voices = list(engine.getProperty("voices"))
-                if generation is None:
-                    self.on_voices([(v.id, v.name) for v in voices])
+                elif generation is None:
+                    engine = pyttsx3.Engine()
+                    self.on_voices([(v.id, v.name) for v in engine.getProperty("voices")])
                 elif generation == self._generation:
-                    current[0] = generation
-                    self._configure(engine, voices)
-                    engine.say(text)
-                    engine.runAndWait()
+                    self._speak(pyttsx3, generation, text)
             except Exception as exc:
                 self.on_warning(f"No se pudo reproducir la voz: {exc}")
             finally:
+                engine = None
+                gc.collect()  # libera el motor en este hilo (objetos COM)
                 if generation is not None:
                     self.ended_at = time.monotonic()
                     if self._items.empty():
                         self.speaking.clear()
+
+    def _speak(self, pyttsx3, generation: int, text: str) -> None:
+        if not has_output_device():  # sin salida de audio, SAPI no termina nunca
+            self.on_warning("No hay ningún dispositivo de salida de audio; no puedo hablar.")
+            return
+        engine = pyttsx3.Engine()
+        self._configure(engine, list(engine.getProperty("voices")))
+
+        def on_word(*_args, **_kwargs):
+            if generation != self._generation:
+                engine.stop()
+
+        engine.connect("started-word", on_word)
+        engine.say(text)
+        engine.runAndWait()
 
     def _configure(self, engine, voices) -> None:
         voz = self.config.section("voz")

@@ -155,7 +155,8 @@ class RuleEngine:
             engine = "youtube" if match["e"].startswith("you") else "google"
             return Intent("search_" + engine, raw(match, "q"))
 
-        match = full(r"(?:(?:ejecuta|ejecutar|inicia|lanza|corre|arranca|haz) )?(?:la )?macro(?: de)?(?: (?P<x>.+))?")
+        match = full(r"(?:(?:ejecuta|ejecutar|ejecutada|inicia|lanza|corre|arranca|haz) )?"
+                     r"(?:la )?macro(?: de)?(?: (?P<x>.+))?")
         if match:
             return self._macro(match["x"] or "")
 
@@ -186,7 +187,8 @@ class RuleEngine:
                 if number is None:
                     return None
                 return Intent(action, value=min(number, 100))
-        match = re.fullmatch(rf"(?:(?:pon|ponme|ajusta|sube|baja) )?{noun} (?:al|a|en) (?P<n>.+)", command)
+        setter = r"(?:(?:pon|ponme|poner|ajusta|sube|subir|baja|bajar) )?"
+        match = re.fullmatch(rf"{setter}{noun} (?:al|a|en) (?P<n>.+)", command)
         if match:
             text = match["n"]
             number = {"maximo": 100, "minimo": 0, "la mitad": 50}.get(text, spanish_number(text))
@@ -197,6 +199,7 @@ class RuleEngine:
                         r"|quita(?:r)? (?:el )?silencio|desilencia", command):
             return Intent("unmute")
         if re.fullmatch(rf"(?:silencia|silenciar|mutea|enmudece)(?: {noun}| el equipo)?"
+                        r"|silencio (?:el )?(?:sonido|audio)"
                         rf"|(?:quita|quitar|desactiva) {noun}", command):
             return Intent("mute")
         return None

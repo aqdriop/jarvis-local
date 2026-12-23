@@ -6,6 +6,7 @@ configuración y el texto real del usuario.
 
 from __future__ import annotations
 
+import json
 import re
 
 from .rules import Intent, extract_url, find_by_alias, normalize
@@ -40,6 +41,17 @@ def looks_like_action(text: str) -> bool:
     return bool(_ACTION_HINT.search(norm))
 
 
+# Ejemplos: los modelos pequeños clasifican mucho mejor viéndolos.
+_EXAMPLES = (
+    ("me gustaría ver vídeos de cocina", "accion", "buscar_youtube", "cocina"),
+    ("quiero usar la calculadora", "accion", "abrir_app", "calculadora"),
+    ("ponme un chiste", "conversacion", "ninguna", ""),
+    ("necesito que abras el editor de código", "accion", "abrir_app", "vscode"),
+    ("abre eso que te dije", "aclaracion", "ninguna", ""),
+    ("borra mis archivos con un comando", "conversacion", "ninguna", ""),
+)
+
+
 def classifier_messages(text: str, config: dict) -> list[dict]:
     apps = ", ".join(config["aplicaciones"]) or "ninguna"
     webs = ", ".join(config["webs"]) or "ninguna"
@@ -49,10 +61,18 @@ def classifier_messages(text: str, config: dict) -> list[dict]:
         "tipo=accion si el usuario pide hacer algo de la lista; tipo=aclaracion si no está claro qué "
         "quiere (escribe la pregunta); tipo=conversacion en cualquier otro caso.\n"
         f"Acciones: {', '.join(ALLOWED)}.\n"
-        f"Aplicaciones: {apps}.\nWebs: {webs}.\nMacros: {macros}.\n"
-        "objetivo: clave de aplicación, web o macro, texto a buscar o vacío. No inventes nada."
+        f"Aplicaciones (usa abrir_app): {apps}.\nWebs (usa abrir_web): {webs}.\n"
+        f"Macros (usa ejecutar_macro): {macros}.\n"
+        "objetivo: clave de aplicación, web o macro, o el texto a buscar; vacío si no hace falta. "
+        "pregunta: vacía salvo en aclaracion. No inventes nada."
     )
-    return [{"role": "system", "content": system}, {"role": "user", "content": text}]
+    messages = [{"role": "system", "content": system}]
+    for example, kind, action, target in _EXAMPLES:
+        question = "¿Qué quieres que abra?" if kind == "aclaracion" else ""
+        reply = {"tipo": kind, "accion": action, "objetivo": target, "pregunta": question}
+        messages += [{"role": "user", "content": example},
+                     {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)}]
+    return [*messages, {"role": "user", "content": text}]
 
 
 def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | None:
@@ -74,6 +94,9 @@ def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | N
               "activar_sonido": "unmute", "captura": "screenshot", "bloquear": "lock"}
     if action in simple:
         return Intent(simple[action])
+    # Confusión habitual del modelo: «macro» con el nombre de una aplicación.
+    if action == "ejecutar_macro" and target in config["aplicaciones"] and target not in config["macros"]:
+        action = "abrir_app"
     if action in ("abrir_app", "ejecutar_macro", "abrir_web"):
         section = {"abrir_app": "aplicaciones", "ejecutar_macro": "macros", "abrir_web": "webs"}[action]
         items = config[section]
@@ -89,8 +112,8 @@ def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | N
                 return Intent("open_web", url)
         return unsure
     if action in ("buscar_youtube", "buscar_google"):
-        if not target:
-            return unsure
+        if not target or normalize(target) in ("youtube", "google"):
+            return Intent("clarify", "¿Qué quieres que busque?")
         return Intent("search_youtube" if action == "buscar_youtube" else "search_google", target[:200])
     if action == "cerrar_ventana":
         if not target:

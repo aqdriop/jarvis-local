@@ -40,6 +40,7 @@ class HomePage(ctk.CTkFrame):
         self.last_action = ctk.CTkLabel(side, text="Todavía no hay acciones.", anchor="w", justify="left",
                                         wraplength=300, text_color=MUTED)
         self.last_action.pack(fill="x", padx=12)
+        side.bind("<Configure>", self._wrap_last_action)
         heading(side, "Registro reciente").pack(fill="x", padx=12, pady=(14, 2))
         self.log_box = ctk.CTkTextbox(side, wrap="word", font=ctk.CTkFont(size=12))
         self.log_box.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -73,6 +74,10 @@ class HomePage(ctk.CTkFrame):
         self.busy_label.pack(side="left", padx=18)
         self.sync_toggles()
         self.add_message("nova", "Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.")
+
+    def _wrap_last_action(self, event) -> None:
+        width = int(event.width / self.last_action._get_widget_scaling()) - 30
+        self.last_action.configure(wraplength=max(120, width))
 
     def sync_toggles(self) -> None:
         voz = self.app.config_manager.section("voz")

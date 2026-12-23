@@ -15,9 +15,13 @@ def press(name):
     state[name] += 1
 
 
-blue = tk.Button(root, text="BOTON AZUL", bg="#1144cc", fg="white", font=("Segoe UI", 16), command=lambda: press("azul"))
+state["teclas"] = []
+entry.bind("<KeyPress>", lambda e: state["teclas"].append(e.char))
+blue = tk.Button(root, text="BOTON AZUL", bg="#1144cc", fg="white", font=("Segoe UI", 16),
+                 command=lambda: press("azul"))
 blue.pack(pady=10)
-red = tk.Button(root, text="ROJO 7391", bg="#cc2211", fg="yellow", font=("Consolas", 18), command=lambda: press("rojo"))
+red = tk.Button(root, text="ROJO 7391", bg="#cc2211", fg="yellow", font=("Consolas", 18),
+                command=lambda: press("rojo"))
 red.pack(pady=10)
 
 

@@ -44,7 +44,8 @@ def macro_type():
     runner.run(macro({"accion": "abrir_app", "app": "diana"}, WAIT, {"accion": "esperar", "segundos": 1},
                      {"accion": "escribir", "texto": TEXT}, {"accion": "esperar", "segundos": 1},
                      {"accion": "captura"}), threading.Event())
-    assert state()["texto"] == TEXT, repr(state()["texto"])
+    got = state()
+    assert got["texto"] == TEXT, f"{got['texto']!r} teclas={''.join(got['teclas'])!r} progreso={progress[-4:]}"
     return repr(state()["texto"])
 
 
@@ -140,21 +141,23 @@ def tts():
     speaker.request_voices()
     times = []
     for text in ("Hola, soy Nova. Esta es la primera frase de prueba.",
-                 "Y esta es la segunda frase, para comprobar que el motor sigue hablando."):
+                 "Y esta es la segunda frase, para comprobar que el motor sigue hablando.",
+                 "Tercera frase."):
         start = time.monotonic()
         speaker.say(text)
         while speaker.speaking.is_set() and time.monotonic() - start < 30:
             time.sleep(0.05)
         times.append(round(time.monotonic() - start, 2))
+    speaker.say("Esta frase es muy larga y la voy a interrumpir. " * 8)
+    time.sleep(3)
     start = time.monotonic()
-    speaker.say("Esta frase es muy larga y la voy a interrumpir. " * 10)
-    time.sleep(2)
     speaker.stop()
     while speaker.speaking.is_set() and time.monotonic() - start < 40:
         time.sleep(0.05)
     stopped = round(time.monotonic() - start, 2)
     speaker.close()
-    return f"voces={[n for _, n in voices]} duraciones={times} interrumpida_en={stopped} avisos={warnings}"
+    assert all(1 < t < 20 for t in times) and stopped < 3, (times, stopped, warnings)
+    return f"voces={[n for _, n in voices]} duraciones={times} parada_tras={stopped}s avisos={warnings}"
 
 
 def microphones():
