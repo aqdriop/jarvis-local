@@ -34,6 +34,12 @@ class Host:
         except Exception:
             logging.exception("No se pudo traer la ventana al frente")
 
+    def minimize(self) -> None:
+        try:
+            self.window.minimize()
+        except Exception:
+            logging.exception("No se pudo minimizar la ventana")
+
     def browse(self, kind: str) -> str | None:
         dialog, types = webview.FileDialog.OPEN, ()
         if kind == "folder":

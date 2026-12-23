@@ -92,7 +92,10 @@
         <header><h1>Accesos <span class="electric">rápidos</span></h1><p>Un clic para abrir, una macro para automatizar.</p></header>
         <div id="shortcuts" class="tiles"></div>
         <div class="split">
-          <div class="scroll"><h2>Macros</h2><div id="macros"></div></div>
+          <div class="scroll">
+            <div class="macros-head"><h2>Macros</h2><button id="record" class="record"><i></i> Grabar macro</button></div>
+            <div id="macros"></div>
+          </div>
           <div class="card glass runner">
             <h3 id="runTitle">Progreso</h3>
             <div class="progress"><i id="progressBar"></i></div>
@@ -209,6 +212,28 @@
       <pre id="modalText"></pre>
       <div class="buttons"><button id="modalNo" class="ghost">Cancelar</button><button id="modalYes" class="primary">Confirmar</button></div>
     </div>
+  </div>
+  <div id="recording" class="overlay" hidden>
+    <div class="dialog glass">
+      <div class="rec-pulse"><i></i></div>
+      <h2>Grabando…</h2>
+      <p>Haz los pasos como siempre. Cuando termines, pulsa <kbd>Ctrl</kbd> + <kbd>Mayús</kbd> + <kbd>F9</kbd>
+        o vuelve aquí y pulsa el botón.</p>
+      <p class="muted">Se guarda todo lo que teclees: <b>no escribas contraseñas</b> mientras grabas.</p>
+      <div class="buttons"><button id="stopRecord" class="primary">■ Terminar grabación</button></div>
+    </div>
+  </div>
+  <div id="recorded" class="overlay" hidden>
+    <form id="recordedForm" class="dialog glass">
+      <h2>¡Grabado!</h2>
+      <label>Nombre de la macro<input id="recordedName" maxlength="60" autocomplete="off" required></label>
+      <p class="muted" id="recordedInfo"></p>
+      <ol id="recordedSteps"></ol>
+      <div class="buttons">
+        <button type="button" id="discardRecord" class="ghost">Descartar</button>
+        <button type="submit" class="primary">Guardar macro</button>
+      </div>
+    </form>
   </div>
   <div id="toasts"></div>
 

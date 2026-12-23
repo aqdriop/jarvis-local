@@ -68,6 +68,7 @@ class Assistant:
         self._macro_cancel = threading.Event()
         self._pull_cancel = threading.Event()
         self._macro_thread: threading.Thread | None = None
+        self.hide_window = None  # lo pone la interfaz: minimizar al ejecutar macros grabadas
         self._confirmations: set[ConfirmRequest] = set()
         self._chat: list[dict] = []
         self._pending = ""
@@ -378,6 +379,10 @@ class Assistant:
                 raise MacroCancelled()
         return self.actions.close_windows(windows)
 
+    @property
+    def macro_running(self) -> bool:
+        return bool(self._macro_thread and self._macro_thread.is_alive())
+
     def run_macro(self, key: str, command: str = "", source: str = "interfaz") -> None:
         macro = self.config.section("macros").get(key)
         if not macro:
@@ -393,6 +398,7 @@ class Assistant:
             runner = MacroRunner(
                 self.actions, lambda title, message: self.confirm(title, message, cancel),
                 lambda i, total, text, state: self.events.emit("macro", key, i, total, text, state),
+                hide=self.hide_window,
             )
             try:
                 result, status = runner.run(macro, cancel), "ok"

@@ -99,7 +99,38 @@
         el('p', { textContent: macro.descripcion || '' }),
         el('div', { className: 'inline' },
           el('button', { className: 'primary', textContent: '▶ Ejecutar', onclick: () => api.run_macro(key) }),
-          el('button', { textContent: 'Ver pasos', onclick: () => preview(key) })))));
+          el('button', { textContent: 'Ver pasos', onclick: () => preview(key) }),
+          el('button', { textContent: '✕', title: 'Eliminar macro', className: 'danger', onclick: () => removeMacro(key) })))));
+  }
+  async function removeMacro(key) {
+    if (await ask('Eliminar macro', `¿Eliminar «${config.macros[key].nombre}»?`, 'Eliminar')) {
+      committed(await api.delete_macro(key), 'Macro eliminada.');
+    }
+  }
+
+  // ---- Grabación ----------------------------------------------------------------
+  async function record() {
+    const ok = await ask('Grabar una macro', 'Nova se minimizará y apuntará tus clics, los movimientos del ratón y '
+      + 'lo que teclees.\n\nPara terminar pulsa Ctrl + Mayús + F9, o vuelve a Nova y pulsa «Terminar grabación».'
+      + '\n\nNo escribas contraseñas: lo grabado se guarda como texto en tu equipo.', 'Empezar a grabar');
+    if (!ok) return;
+    $('recording').hidden = false;
+    const result = await api.start_recording();
+    if (!result.ok) { $('recording').hidden = true; toast(result.error, true); }
+  }
+  function showRecorded(steps, reason) {
+    $('recording').hidden = true;
+    if (!steps.length) { api.discard_recording(); toast('No se ha grabado ningún paso.', true); return; }
+    show('quick');
+    $('recordedName').value = `Mi macro ${Object.keys(config.macros).length + 1}`;
+    $('recordedInfo').textContent = `${steps.length} pasos` + (reason === 'limite' ? ' · se alcanzó el límite de grabación' : '');
+    $('recordedSteps').replaceChildren(...steps.map((text) => el('li', { textContent: text })));
+    $('recorded').hidden = false;
+    $('recordedName').select();
+  }
+  async function saveRecorded(event) {
+    event.preventDefault();
+    if (await committed(await api.save_recording($('recordedName').value), 'Macro guardada.')) $('recorded').hidden = true;
   }
   async function preview(key) {
     const steps = await api.preview_macro(key);
@@ -259,6 +290,7 @@
     stream: (piece) => { if (streamBubble) { streamBubble.textContent += piece; scrollChat(); } },
     stream_end: () => { streamBubble = null; },
     busy: (busy) => setBusy(busy),
+    recorded: (steps, reason) => showRecorded(steps, reason),
     log: (level, text) => addLog(level, text),
     action: (command, result, status, entry) => {
       $('lastAction').textContent = `${command.slice(0, 100)} → ${result}`;
@@ -427,6 +459,10 @@
       const key = $('appChoice').value;
       if (key !== NEW && await ask('Eliminar aplicación', `¿Eliminar «${key}»?`, 'Eliminar')) committed(await api.delete_app(key), 'Aplicación eliminada.');
     };
+    $('record').onclick = record;
+    $('stopRecord').onclick = () => api.stop_recording();
+    $('recordedForm').onsubmit = saveRecorded;
+    $('discardRecord').onclick = () => { api.discard_recording(); $('recorded').hidden = true; };
     $('addWeb').onclick = () => $('webRows').append(webRow());
     $('addShortcut').onclick = () => $('shortcutRows').append(shortcutRow());
     $('macroChoice').onchange = (e) => loadMacro(e.target.value);

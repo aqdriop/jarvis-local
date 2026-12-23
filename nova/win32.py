@@ -42,6 +42,11 @@ if IS_WINDOWS:
     user32.WindowFromPoint.argtypes = [wintypes.POINT]
     user32.GetAncestor.restype = wintypes.HWND
     user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.IsZoomed.argtypes = [wintypes.HWND]
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, wintypes.UINT]
 
     class _KEYBDINPUT(ctypes.Structure):
         _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
@@ -150,15 +155,89 @@ def window_exists(handle: int) -> bool:
     return bool(IS_WINDOWS and user32.IsWindow(handle) and user32.IsWindowVisible(handle))
 
 
+def window_at(x: int, y: int) -> int:
+    """Ventana principal que hay en ese punto de la pantalla."""
+    if not IS_WINDOWS:
+        return 0
+    handle = user32.WindowFromPoint(wintypes.POINT(x, y))
+    # WebView2 dibuja en otro proceso: hay que mirar la ventana principal que lo contiene.
+    return (user32.GetAncestor(handle, 2) or handle) if handle else 0  # GA_ROOT
+
+
+def window_is_ours(handle: int) -> bool:
+    return bool(IS_WINDOWS and handle and window_pid(handle) == os.getpid())
+
+
 def point_belongs_to_us(x: int, y: int) -> bool:
+    return window_is_ours(window_at(x, y))
+
+
+def is_system_window(handle: int) -> bool:
+    """Escritorio, barra de tareas, menú Inicio o búsqueda."""
     if not IS_WINDOWS:
         return False
-    handle = user32.WindowFromPoint(wintypes.POINT(x, y))
-    if not handle:
+    buffer = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(handle, buffer, 256)
+    return buffer.value in _SYSTEM_CLASSES
+
+
+def window_title(handle: int) -> str:
+    if not IS_WINDOWS:
+        return ""
+    buffer = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(handle, buffer, 512)
+    return buffer.value
+
+
+def window_rect(handle: int) -> tuple[int, int, int, int] | None:
+    rect = wintypes.RECT() if IS_WINDOWS else None
+    if rect is None or not user32.GetWindowRect(handle, ctypes.byref(rect)):
+        return None
+    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
+
+def is_maximized(handle: int) -> bool:
+    return bool(IS_WINDOWS and user32.IsZoomed(handle))
+
+
+def place_window(handle: int, position: list[int] | None, maximized: bool) -> None:
+    """Deja la ventana donde estaba al grabar, para que los clics caigan en su sitio."""
+    if not IS_WINDOWS:
+        return
+    if maximized:
+        user32.ShowWindow(handle, 3)  # SW_MAXIMIZE
+    elif position:
+        if user32.IsZoomed(handle):
+            user32.ShowWindow(handle, 9)  # SW_RESTORE
+        user32.SetWindowPos(handle, None, *position, 0x0014)  # sin cambiar orden ni foco
+
+
+def screen_contains(x: int, y: int) -> bool:
+    """Cualquier monitor, no solo el principal."""
+    if not IS_WINDOWS:
         return False
-    # WebView2 dibuja en otro proceso: hay que mirar la ventana principal que lo contiene.
-    root = user32.GetAncestor(handle, 2) or handle  # GA_ROOT
-    return window_pid(root) == os.getpid()
+    left, top, width, height = (user32.GetSystemMetrics(i) for i in (76, 77, 78, 79))
+    return left <= x < left + width and top <= y < top + height
+
+
+def move_cursor(x: int, y: int) -> None:
+    user32.SetCursorPos(x, y)
+    user32.mouse_event(0x0001, 0, 0, 0, 0)  # avisa del movimiento a las aplicaciones
+
+
+def cursor_position() -> tuple[int, int]:
+    point = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(point))
+    return point.x, point.y
+
+
+def mouse_button(button: str, down: bool) -> None:
+    flags = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}[button]
+    user32.mouse_event(flags[0 if down else 1], 0, 0, 0, 0)
+
+
+def mouse_wheel(notches: float, horizontal: bool) -> None:
+    user32.mouse_event(0x1000 if horizontal else 0x0800, 0, 0, ctypes.c_ulong(int(notches * 120)).value, 0)
 
 
 def type_character(char: str) -> None:

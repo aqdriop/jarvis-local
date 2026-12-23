@@ -20,12 +20,18 @@ win32.set_dpi_awareness()
 work = Path(tempfile.mkdtemp())
 
 
-def shot(name, width=1000):
+def shot_full(name, width=1000):
+    """Captura sin traer Nova al frente."""
+    shot(name, width, focus=False)
+
+
+def shot(name, width=1000, focus=True):
     from PIL import ImageGrab
 
-    handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
-    win32.activate_window(handle)
-    time.sleep(0.3)
+    if focus:
+        handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
+        win32.activate_window(handle)
+        time.sleep(0.3)
     image = ImageGrab.grab().convert("RGB")
     image.thumbnail((width, width))
     for quality in (70, 55, 40, 28):
@@ -63,6 +69,49 @@ def ui():
     def send(text):
         js(f"document.getElementById('input').value = {text!r};"
            "document.getElementById('composer').requestSubmit()")
+
+    def record_from_ui():
+        """Botón «Grabar macro»: minimizar, grabar, guardar y ejecutar desde la interfaz."""
+        from e2e_grabar import Diana, expected, perform
+
+        def click(element):
+            time.sleep(0.8)
+            js(f"document.getElementById('{element}').click()")
+
+        diana = Diana()
+        try:
+            js("window.nova.show('quick')")
+            click("record")
+            wait_js("!document.getElementById('modal').hidden")
+            click("modalYes")
+            wait_js("!document.getElementById('recording').hidden")
+            time.sleep(2)
+            shot_full("grabando")
+            handle = next(w.handle for w in win32.list_windows() if w.title == "NovaDiana")
+            win32.activate_window(handle)
+            perform(diana)
+            wait_js("!document.getElementById('recorded').hidden")
+            time.sleep(1)
+            shot("grabado")
+            js("document.getElementById('recordedName').value = 'Prueba grabada'")
+            js("document.getElementById('recordedForm').requestSubmit()")
+            wait_js("document.getElementById('recorded').hidden")
+        finally:
+            diana.close()
+        saved = assistant.config.section("macros")["prueba_grabada"]
+        results["grabados"] = len(saved["pasos"])
+        diana = Diana("600x340+380+300")
+        try:
+            js("window.pywebview.api.run_macro('prueba_grabada')")
+            wait_js("!document.getElementById('modal').hidden")
+            click("modalYes")
+            deadline = time.monotonic() + 90
+            while assistant.macro_running and time.monotonic() < deadline:
+                time.sleep(0.5)
+            time.sleep(1.5)
+            results["repetido"] = expected(diana.state())
+        finally:
+            diana.close()
 
     def drive():
         try:
@@ -104,6 +153,7 @@ def ui():
             js("document.getElementById('rate').value = 210; document.getElementById('save').click()")
             wait_js("document.querySelector('#toasts .toast') !== null")
             results["toast"] = js("document.querySelector('#toasts .toast').textContent")
+            record_from_ui()
             js("window.nova.show('history')")
             time.sleep(1.5)
             shot("historial")

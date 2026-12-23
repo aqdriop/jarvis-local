@@ -281,3 +281,19 @@ body.lite #composer, body.lite #composer::before { animation: none !important; }
 body.lite #orb[data-state=escuchando] .ring, body.lite #orb[data-state=esperando] .ring { animation: ripple 1.8s steps(12) infinite !important; }
 
 .suggestions { flex-wrap: wrap; overflow: hidden; max-height: 34px; flex-shrink: 0; }
+
+/* Grabación de macros */
+.macros-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.macros-head h2 { margin: 0; }
+.record { display: inline-flex; align-items: center; gap: 8px; border-color: var(--pink); }
+.record i { width: 11px; height: 11px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 1.2s infinite; }
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(2, 3, 12, .78); animation: fade .25s; }
+.overlay[hidden] { display: none; }
+.overlay .dialog { text-align: center; }
+#recordedForm { text-align: left; }
+#recordedSteps { overflow: auto; min-height: 0; max-height: 34vh; margin: 0; padding-left: 22px; line-height: 1.7; }
+#recorded li { overflow-wrap: anywhere; }
+kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255, .4); background: rgba(120, 140, 255, .14); font: inherit; font-size: .9em; }
+.rec-pulse { display: grid; place-items: center; height: 70px; }
+.rec-pulse i { width: 34px; height: 34px; border-radius: 50%; background: var(--red); animation: rec 1.4s ease-out infinite; }
+@keyframes rec { from { box-shadow: 0 0 0 0 rgba(255, 80, 120, .7); } to { box-shadow: 0 0 0 26px rgba(255, 80, 120, 0); } }

@@ -20,6 +20,7 @@ from ..assistant import Assistant
 from ..config_manager import PROJECT_DIR, ConfigError
 from ..events import EventBus
 from ..macro_engine import describe_step, is_critical_step, validate_macro
+from ..recorder import STOP_HOTKEY, Recorder
 from ..rules import Intent
 
 OLLAMA_LOOK = {
@@ -59,6 +60,9 @@ class Api:
         self._next_id = 0
         self._started = False
         self._poll_lock = threading.Lock()
+        self._recorder = Recorder(self._recorded)
+        self._recording: list[dict] = []  # pasos grabados pendientes de guardar
+        assistant.hide_window = self._step_aside
 
     # --- Arranque y eventos --------------------------------------------------
     def init(self) -> dict:
@@ -107,6 +111,12 @@ class Api:
             self._confirms[self._next_id] = request
             self._host.attention()
             return {"name": name, "data": [self._next_id, request.title, request.message]}
+        if name == "macro_end":
+            macro = self._config.section("macros").get(data[0], {})
+            if macro.get("minimizar"):
+                self._host.attention()
+        if name == "recorded":
+            self._host.attention()
         if name == "ollama":
             state, label = OLLAMA_LOOK.get(data[0], ("off", str(data[0])))
             return {"name": name, "data": [state, label, data[1]]}
@@ -174,6 +184,53 @@ class Api:
             return []
         return [{"text": describe_step(step, config), "critical": is_critical_step(step)}
                 for step in macro["pasos"]]
+
+    # --- Grabación de macros ----------------------------------------------------
+    def _step_aside(self) -> None:
+        self._host.minimize()
+        time.sleep(0.6)
+
+    def start_recording(self) -> dict:
+        if self._assistant.macro_running:
+            return _fail("Hay una macro en marcha. Espera o cancélala antes de grabar.")
+        self._assistant.hush()
+        try:
+            self._recorder.start()
+        except OSError as exc:
+            return _fail(str(exc))
+        self._host.minimize()
+        return {"ok": True, "hotkey": STOP_HOTKEY}
+
+    def stop_recording(self) -> None:
+        self._recorder.stop()
+
+    def _recorded(self, steps: list[dict], reason: str) -> None:
+        self._recording = steps
+        config = self._config.snapshot()
+        self._events.emit("recorded", [describe_step(s, config) for s in steps], reason)
+
+    def save_recording(self, name: str) -> dict:
+        name = " ".join(str(name).split())[:60]
+        if not self._recording:
+            return _fail("No hay ninguna grabación que guardar.")
+        if not name:
+            return _fail("Ponle un nombre a la macro.")
+        data = self._config.snapshot()
+        base = "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_") or "grabada"
+        key, number = base, 1
+        while key in data["macros"]:
+            number += 1
+            key = f"{base}_{number}"
+        data["macros"][key] = {"nombre": name, "descripcion": f"Grabada el {time.strftime('%d/%m/%Y a las %H:%M')}.",
+                               "confirmar_inicio": True, "minimizar": True, "pasos": self._recording}
+        result = self._commit(data)
+        if result["ok"]:
+            self._recording = []
+            result["key"] = key
+        return result
+
+    def discard_recording(self) -> None:
+        self._recording = []
 
     def history(self) -> list:
         return self._assistant.history.entries(200)

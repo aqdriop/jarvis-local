@@ -46,6 +46,17 @@ window.NovaDemo = (() => {
       later(2600, () => emit('voice', 'procesando', 'Procesando…', ''));
       later(3600, () => { emit('voice', 'inactivo', 'Micrófono inactivo', ''); answer('cuéntame algo sobre las estrellas'); });
     },
+    start_recording: async () => {
+      later(4000, () => api.stop_recording());
+      return { ok: true };
+    },
+    stop_recording: async () => emit('recorded', ['Esperar la ventana «Bloc de notas»', 'Mover el ratón hasta (640, 320)',
+      'Clic en (640, 320)', 'Escribir «Hola desde la grabación»', 'Pulsar enter'], 'boton'),
+    save_recording: async (name) => {
+      config.macros.grabada = { nombre: name, descripcion: 'Grabada (simulada).', pasos: [{ accion: 'captura' }] };
+      return { ok: true, config: structuredClone(config) };
+    },
+    discard_recording: async () => {},
     cancel: async () => {}, set_toggle: async () => ({ ok: true }),
     shortcut: async (i) => record('Acceso rápido: ' + config.accesos_rapidos[i].etiqueta, 'Simulado en la vista previa.', 'ok'),
     preview_macro: async () => [{ text: 'Abrir Bloc de notas', critical: false }, { text: 'Escribir «Hola»', critical: false }, { text: 'Tomar una captura', critical: false }],
