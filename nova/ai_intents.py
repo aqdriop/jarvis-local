@@ -75,6 +75,12 @@ def classifier_messages(text: str, config: dict) -> list[dict]:
     return [*messages, {"role": "user", "content": text}]
 
 
+def _said(fragment: str, user_text: str) -> bool:
+    """¿Las palabras que propone el modelo están realmente en la frase del usuario?"""
+    words = normalize(fragment).split()
+    return bool(words) and set(words) <= set(normalize(user_text).split())
+
+
 def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | None:
     """``None`` significa «tratar como conversación»."""
     if not isinstance(data, dict):
@@ -112,12 +118,14 @@ def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | N
                 return Intent("open_web", url)
         return unsure
     if action in ("buscar_youtube", "buscar_google"):
-        if not target or normalize(target) in ("youtube", "google"):
+        if normalize(target) in ("youtube", "google") or not _said(target, user_text):
             return Intent("clarify", "¿Qué quieres que busque?")
         return Intent("search_youtube" if action == "buscar_youtube" else "search_google", target[:200])
     if action == "cerrar_ventana":
         if not target:
             return unsure
         apps = [target] if target in config["aplicaciones"] else find_by_alias(target, config["aplicaciones"])
-        return Intent("close_window", apps[0] if len(apps) == 1 else target[:100])
+        if len(apps) == 1:
+            return Intent("close_window", apps[0])
+        return Intent("close_window", target[:100]) if _said(target, user_text) else unsure
     return None

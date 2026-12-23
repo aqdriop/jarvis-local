@@ -1,18 +1,343 @@
-# Nova AI — Asistente de Escritorio Local para Windows 11
+# Nova AI
 
-**Nova AI** es un asistente de voz y automatización estilo JARVIS, **100% gratuito, local y sin APIs de pago**, diseñado para ejecutarse en Windows 11.
+Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
 
-## Características principales
-- **Control por voz y texto:** Reconocimiento de voz en español (`es-ES`) y respuestas habladas offline.
-- **IA local en segundo plano (Ollama headless):** Arranca Ollama de forma totalmente invisible al abrir la app y lo cierra al salir para no consumir RAM ni gráfica cuando no se usa.
-- **Sistema híbrido rápido:** Motor de reglas instantáneo para comandos directos (abrir apps, webs, control de volumen) + IA local para conversación y órdenes complejas.
-- **Automatización y Macros:** Encadenamiento de acciones reales en Windows (ej. abrir programas, escribir texto, crear y publicar proyectos mediante macros configurables).
-- **Interfaz moderna en modo oscuro:** Panel de chat, accesos rápidos, historial de comandos y ajustes personalizables desde `config.json`.
+- Chat por texto y voz, botón **Escuchar** y escucha continua opcional con la palabra «Nova».
+- Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
+- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:1.5b` por defecto).
+- Macros declarativas, accesos rápidos, configuración editable e historial.
 
-## Requisitos
-- Windows 11
-- Python 3.10 o superior
-- [Ollama](https://ollama.com/) instalado en el sistema
-- Un modelo ligero descargado (ejemplo recomendado):
-  ```bash
-  ollama pull qwen2.5:1.5b
+## Índice
+
+1. [Instalación](#instalación)
+2. [Ejecutar](#ejecutar)
+3. [Uso](#uso)
+4. [Configuración](#configuración)
+5. [Macros](#macros)
+6. [Arquitectura](#arquitectura)
+7. [Privacidad y seguridad](#privacidad-y-seguridad)
+8. [Qué está comprobado y qué no](#qué-está-comprobado-y-qué-no)
+9. [Limitaciones conocidas](#limitaciones-conocidas)
+10. [Pruebas](#pruebas)
+11. [Solución de problemas](#solución-de-problemas)
+
+## Instalación
+
+Requisitos: Windows 11 de 64 bits y **Python 3.11 de 64 bits**. Con 8 GB de RAM el modelo por defecto funciona con holgura. Internet solo hace falta para instalar.
+
+Todos los comandos son para PowerShell.
+
+### 1. Python y el código
+
+```powershell
+winget install -e --id Python.Python.3.11
+winget install -e --id Git.Git
+```
+
+Cierra y vuelve a abrir PowerShell. Después:
+
+```powershell
+git clone https://github.com/aqdriop/jarvis-local.git
+cd jarvis-local
+```
+
+El repositorio es privado: Git te pedirá iniciar sesión en GitHub. También puedes descargar el ZIP desde la web. Si el código aún no está en `main`, cambia a la rama que lo contiene con `git switch arena/1f426e50-jarvis-local`.
+
+### 2. Entorno virtual y dependencias
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Usando la ruta completa del intérprete no necesitas activar el entorno ni cambiar la política de ejecución de scripts.
+
+### 3. Modelo de voz Vosk en español
+
+```powershell
+.\.venv\Scripts\python.exe scripts\descargar_modelo_vosk.py
+```
+
+Descarga `vosk-model-small-es-0.42` (unos 39 MB) de alphacephei.com en `models\`.
+
+A mano: descarga el ZIP desde <https://alphacephei.com/vosk/models>, descomprímelo y deja la carpeta como `models\vosk-model-small-es-0.42` (debe contener `am`, `conf`, `graph`…). Puedes usar otra ubicación y elegirla en **Configuración → Voz → Modelo Vosk**.
+
+### 4. Ollama y el modelo de lenguaje
+
+```powershell
+winget install -e --id Ollama.Ollama
+```
+
+O usa el instalador de <https://ollama.com/download/windows>. Abre una ventana nueva de PowerShell y descarga el modelo (alrededor de 1 GB):
+
+```powershell
+ollama pull qwen2.5:1.5b
+```
+
+También puedes hacerlo desde **Configuración → IA local → Descargar modelo…**, que pide confirmación.
+
+El instalador de Ollama suele dejar un icono en la bandeja que arranca con Windows. En ese caso Nova muestra «Ollama activo» y no lo detiene al cerrar. Si quieres que Nova lo inicie y lo pare, sal de Ollama desde la bandeja y desactiva su inicio automático en **Configuración de Windows → Aplicaciones → Inicio**.
+
+### 5. Voz en español para las respuestas
+
+Comprueba en **Configuración de Windows → Hora e idioma → Voz → Agregar voces** que tienes una voz en español. Después elígela en **Configuración → Voz → Voz de salida**. Si no hay ninguna, Nova avisa y usa la voz disponible.
+
+Para el micrófono, activa **Privacidad y seguridad → Micrófono → Permitir que las aplicaciones de escritorio accedan al micrófono**.
+
+## Ejecutar
+
+Sin consola:
+
+```powershell
+.\.venv\Scripts\pythonw.exe main.pyw
+```
+
+Con consola, para ver errores al depurar:
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+Para crear un acceso directo en el escritorio, ejecuta esto dentro de la carpeta del proyecto:
+
+```powershell
+$destino = (Get-Location).Path
+$acceso = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Nova AI.lnk")
+$acceso.TargetPath = "$destino\.venv\Scripts\pythonw.exe"
+$acceso.Arguments = "main.pyw"
+$acceso.WorkingDirectory = $destino
+$acceso.Save()
+```
+
+El lanzador `pyw main.pyw` usa el Python global, no el entorno virtual; solo sirve si instalas las dependencias de forma global.
+
+## Uso
+
+| Quieres | Di o escribe |
+|---|---|
+| Abrir una aplicación o web | «abre VS Code», «abre YouTube», «abre github.com» |
+| Buscar | «busca gatos en YouTube», «busca recetas en Google» |
+| Volumen | «sube el volumen», «pon el volumen al cuarenta», «silencia el sonido» |
+| Captura de pantalla | «toma una captura» |
+| Bloquear | «bloquea el equipo» |
+| Cerrar | «cierra la ventana», «cierra el bloc de notas» |
+| Macros | «ejecuta la macro nota de prueba» |
+| Hora y fecha | «qué hora es», «qué día es» |
+| Parar | «cancela», o el botón **Cancelar** |
+| Ayuda | «ayuda» |
+
+Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides una acción, Nova la describe y pide confirmación.
+
+**Escuchar** graba una sola orden, sin palabra clave. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
+
+**Parada de emergencia de macros:** lleva el ratón a una esquina de la pantalla.
+
+## Configuración
+
+Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `argumentos` de una aplicación solo se edita en el archivo. Si editas el archivo, hazlo con Nova cerrada. Si queda mal formado, Nova lo aparta como `config.invalido-*.json` y arranca con los valores iniciales.
+
+| Sección | Claves principales |
+|---|---|
+| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `confirmar_acciones_ia` |
+| `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
+| `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
+| `aplicaciones` | `nombre`, `alias`, `rutas` (admiten `%VARIABLES%` y `*`), `proceso`, `argumentos` |
+| `webs` | `nombre`, `alias`, `url` |
+| `accesos_rapidos` | `etiqueta`, `tipo` (`app` o `web`), `destino` |
+| `macros` | Ver abajo |
+
+Vienen configurados VS Code, Roblox Studio, Bloc de notas, Calculadora, YouTube, Google, GitHub y Roblox. Si una ruta no existe en tu equipo, Nova lo dice y sigue funcionando.
+
+Los alias como «estudio de juegos» existen porque el modelo de voz pequeño no conoce la palabra «Roblox».
+
+## Macros
+
+Se editan en **Configuración → Macros** (JSON) o en `config.json`.
+
+```json
+{
+  "nombre": "Saludo",
+  "descripcion": "Escribe un saludo en el Bloc de notas.",
+  "confirmar_inicio": true,
+  "pasos": [
+    {"accion": "abrir_app", "app": "bloc_de_notas"},
+    {"accion": "esperar_ventana", "titulo": ["Bloc de notas", "Notepad"], "timeout": 20, "activar": true},
+    {"accion": "teclas", "teclas": "ctrl+n"},
+    {"accion": "escribir", "texto": "Hola"}
+  ]
+}
+```
+
+| `accion` | Obligatorio | Opcional |
+|---|---|---|
+| `abrir_app` | `app` | |
+| `abrir_web` | `url` (http o https) | |
+| `esperar` | `segundos` (máximo 600) | |
+| `esperar_ventana` | `titulo` (texto o lista) | `timeout`, `activar` |
+| `teclas` | `teclas` (`"ctrl+s"`) | `ventana` |
+| `escribir` | `texto` (máximo 5000 caracteres) | `ventana` |
+| `clic` | `x`, `y` | `boton`, `clics`, `ventana` |
+| `clic_imagen` | `imagen` | `timeout`, `confianza` (0.5 a 1), `ventana` |
+| `captura` | | |
+| `confirmar` | `mensaje` | |
+
+Todos los pasos admiten además `descripcion` y `critico`.
+
+Reglas:
+
+- Antes de teclear o hacer clic debe haber un `esperar_ventana` con `"activar": true`, o el paso debe indicar `ventana`. Si el foco no está donde toca, la macro se detiene.
+- Antes de empezar se comprueban rutas, coordenadas e imágenes. Si falta algo, no se ejecuta ningún paso.
+- Si un paso falla, la macro se detiene y explica cuál y por qué.
+- Se pide confirmación en los pasos marcados como `critico` y en los que parecen publicar, borrar, comprar o enviar, o usan atajos como `alt+f4`, `ctrl+s` o `delete`. La detección es heurística: marca tú con `critico` lo que sea delicado.
+
+### Calibrar las macros de Roblox
+
+`roblox_baseplate` y `roblox_publicar` vienen **sin calibrar a propósito**: no incluyen imágenes ni coordenadas inventadas y no se ejecutan hasta que las añadas.
+
+1. Abre Roblox Studio en el estado donde se ve el botón.
+2. En **Configuración → Macros**, elige la macro.
+3. Para imagen: pulsa **Capturar imagen…**, guarda como `imagenes\roblox_baseplate.png` y señala con el ratón las dos esquinas cuando lo pida la cuenta atrás.
+4. Para coordenadas: pulsa **Capturar coordenadas (5 s)**, deja el ratón sobre el botón y copia `"x": …, "y": …` en el paso.
+5. Pulsa **Validar** y **Guardar macro**.
+
+Hay que recalibrar si cambian la resolución, el escalado, el tema o la versión del programa. No se garantiza que funcionen en todas las versiones de Roblox Studio. Las imágenes y los clics solo funcionan en la pantalla principal.
+
+## Arquitectura
+
+```
+Texto ──┐
+        ├─► Assistant ─► reglas locales ─► acciones / macros
+Voz ────┘       │              │
+ (Vosk)         │          sin coincidencia
+                │              ▼
+                │        Ollama (localhost): clasificar o conversar
+                ▼
+          cola de eventos ─► root.after ─► interfaz
+```
+
+El micrófono, la síntesis, los comandos, las macros y las llamadas a Ollama van en hilos aparte. Solo el hilo de la interfaz toca los controles.
+
+El modelo de lenguaje nunca ejecuta nada. Propone un JSON con una operación de una lista cerrada, que se valida contra la configuración y contra lo que de verdad escribiste.
+
+```
+jarvis-local/
+├── main.py                  Arranque con consola, registro e instancia única
+├── main.pyw                 Arranque sin consola
+├── config.json              Configuración editable
+├── requirements.txt         Dependencias con versiones fijadas
+├── nova/
+│   ├── assistant.py         Coordinación, confirmaciones y ciclo de vida
+│   ├── rules.py             Órdenes directas en español
+│   ├── ai_intents.py        Clasificación con IA y su validación
+│   ├── ollama_client.py     API local y arranque o parada del servidor
+│   ├── voice.py             Micrófono, Vosk y pyttsx3
+│   ├── actions.py           Aplicaciones, webs, volumen, capturas, ventanas
+│   ├── macro_engine.py      Validación y ejecución de macros
+│   ├── win32.py             Llamadas a la API de Windows
+│   ├── config_manager.py    Carga, validación y guardado
+│   ├── history.py           Historial persistente
+│   ├── events.py            Cola entre hilos e interfaz
+│   └── ui/                  CustomTkinter: inicio, accesos, ajustes, historial
+├── scripts/descargar_modelo_vosk.py
+├── imagenes/                Tus imágenes de referencia
+├── tests/                   Pruebas unitarias y e2e/
+├── models/                  Modelo Vosk (lo creas al instalar, fuera de Git)
+└── datos/                   historial.jsonl y nova.log (se crean, fuera de Git)
+```
+
+## Privacidad y seguridad
+
+- El audio se transcribe con Vosk en el equipo y no se guarda. En escucha continua, lo que no empieza por la palabra clave se descarta. No se usa ningún reconocimiento remoto.
+- La IA solo se consulta en `localhost`. Nova rechaza los modelos «cloud» de Ollama y, cuando inicia el servidor, define `OLLAMA_NO_CLOUD=1`. Un servidor que ya estaba abierto conserva su propia configuración.
+- Solo se abre una web cuando lo pides. Una búsqueda envía su texto a Google o YouTube a través del navegador.
+- Las órdenes y respuestas se guardan en texto plano en `datos\historial.jsonl`. Puedes borrarlo desde **Historial**.
+- No se ejecutan scripts ni comandos del sistema desde la voz, la IA o las macros. No se puede apagar ni reiniciar el equipo.
+- Las ventanas se cierran de forma normal y nunca se fuerzan. Si un programa pide guardar, decides tú.
+- Las rutas de `aplicaciones` se ejecutan tal cual: añade solo programas en los que confíes.
+- Nova no evita que Windows o los programas instalados, incluido Ollama, hagan sus propias conexiones (por ejemplo, para actualizarse).
+
+## Qué está comprobado y qué no
+
+Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, que es **Windows Server, no Windows 11**, con Python 3.11.9.
+
+**Comprobado allí:**
+
+- Instalación de `requirements.txt` y 50 o más pruebas unitarias.
+- Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
+- Cierre de ventanas, macro completa en el Bloc de notas y capturas.
+- Volumen y silencio contra un dispositivo de audio virtual.
+- Arranque y parada de Ollama por Nova, respeto de un servidor ajeno, descarga del modelo, chat y clasificación.
+- Carga de Vosk desde una ruta con tildes y escucha continua y por botón desde un micrófono **virtual**.
+- Navegación por la interfaz, guardado de ajustes, confirmaciones, `pythonw main.pyw` y segunda instancia.
+
+**Sin comprobar (revísalo con la lista de [pruebas manuales](#pruebas-manuales)):**
+
+- Windows 11 real.
+- Un micrófono físico, voces humanas y ruido ambiente.
+- Que el audio se oiga por los altavoces, y una voz SAPI en español (el servidor de pruebas solo tiene voces en inglés).
+- El bloqueo del equipo, la apertura del navegador, VS Code y Roblox Studio.
+
+### Precisión de voz medida
+
+Con tres voces sintéticas en español y 14 órdenes por voz. No equivale a tu voz.
+
+| Voz | Botón «Escuchar» | Continua con «Nova» | Activaciones falsas |
+|---|---|---|---|
+| España 1 | 13/14 | 5/14 | 0/8 |
+| España 2 | 13/14 | 13/14 | 0/8 |
+| México | 12/14 | 10/14 | 0/8 |
+
+## Limitaciones conocidas
+
+- **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El botón **Escuchar** no depende de la palabra clave.
+- El modelo Vosk pequeño se equivoca con nombres propios e inglés. Añade como alias lo que veas transcrito.
+- `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
+- Nova no escucha mientras habla. Para interrumpirla, pulsa **Escuchar** o **Cancelar**.
+- El control de ratón y teclado no funciona con la sesión bloqueada ni sobre ventanas de administrador (salvo que Nova también lo sea, cosa no recomendada).
+- No hay instalador ni `.exe`; se ejecuta desde el entorno virtual.
+
+## Pruebas
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
+Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventanas y descargan modelos. Están pensadas para el servidor de pruebas: **no las ejecutes en tu equipo**.
+
+### Pruebas manuales
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| 1 | Abrir con `pythonw main.pyw` | Ventana oscura sin consola; indicadores de Ollama y micrófono |
+| 2 | Recorrer las cuatro secciones | Sin errores ni bloqueos |
+| 3 | Abrir Nova por segunda vez | Aviso de que ya está abierta |
+| 4 | Salir de Ollama y abrir Nova | «Ollama: iniciado por Nova»; al cerrar, desaparece `ollama.exe` |
+| 5 | Abrir Ollama antes que Nova | «Ollama activo»; al cerrar Nova sigue en marcha |
+| 6 | Poner una ruta de Ollama inexistente con Ollama cerrado | Error claro; «toma una captura» sigue funcionando |
+| 7 | Preguntar «¿Qué es la fotosíntesis?» | La respuesta aparece poco a poco |
+| 8 | Elegir un modelo no instalado | Instrucciones o descarga con confirmación |
+| 9 | Pulsar **Escuchar** y decir «sube el volumen» | Se transcribe y sube el volumen |
+| 10 | Activar escucha continua y decir «Nova, qué hora es» | Responde; sin «Nova» no hace nada |
+| 11 | Desconectar o desactivar el micrófono | Error visible, sin cierre |
+| 12 | Cambiar voz, velocidad y volumen y pulsar **Probar** | Se oye el cambio |
+| 13 | «abre YouTube», «abre VS Code» | Se abren, o se explica la ruta que falta |
+| 14 | «pon el volumen al cuarenta», «silencia el sonido», «activa el sonido» | El mezclador de Windows lo refleja |
+| 15 | «bloquea el equipo» | Pantalla de bloqueo |
+| 16 | Escribir sin guardar en el Bloc de notas y decir «cierra el bloc de notas» | Pide confirmación y no fuerza el cierre |
+| 17 | Ejecutar «Nota de prueba» | Muestra los pasos, pide permiso y los completa |
+| 18 | Repetir y llevar el ratón a una esquina | La macro se detiene |
+| 19 | Ejecutar «Roblox: publicar» sin calibrar | No empieza y explica qué falta |
+| 20 | Calibrar y ejecutar las macros de Roblox en un lugar de prueba | Pide confirmación antes de publicar |
+| 21 | Cerrar y reabrir | Se conservan configuración e historial |
+
+## Solución de problemas
+
+| Síntoma | Qué hacer |
+|---|---|
+| «No se encontró Ollama» | Instálalo o indica `ollama.exe` en **Configuración → IA local** |
+| «Falta el modelo» | `ollama pull qwen2.5:1.5b` |
+| Error del modelo de voz | Repite el paso 3 o revisa la carpeta configurada |
+| No oye nada | Elige el micrófono y revisa los permisos de Windows |
+| Falla `pip install` | Comprueba `.\.venv\Scripts\python.exe --version`: debe ser 3.11 de 64 bits |
+| Se cierra sin avisar | Mira `datos\nova.log` o arranca con `python.exe main.py` |

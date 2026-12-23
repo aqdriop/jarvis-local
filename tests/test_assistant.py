@@ -107,6 +107,14 @@ class AiValidationTests(unittest.TestCase):
         search = {"tipo": "accion", "accion": "buscar_youtube", "objetivo": "youtube"}
         self.assertEqual(self.check(search).action, "clarify")
 
+    def test_model_cannot_invent_searches_or_windows(self):
+        search = {"tipo": "accion", "accion": "buscar_youtube", "objetivo": "cocina"}
+        self.assertEqual(self.check(search, "pon algo de youtube").action, "clarify")
+        self.assertEqual(self.check(search, "quiero ver algo de cocina").action, "search_youtube")
+        close = {"tipo": "accion", "accion": "cerrar_ventana", "objetivo": "explorador"}
+        self.assertEqual(self.check(close, "quita eso de en medio").action, "clarify")
+        self.assertEqual(self.check(close, "quiero que cierres el explorador").action, "close_window")
+
     def test_prefilter(self):
         self.assertFalse(looks_like_action("¿Cómo se abre un fichero en Python?"))
         self.assertTrue(looks_like_action("me gustaría que abrieses el editor"))
