@@ -162,7 +162,7 @@ La intro se puede saltar con un clic, `Esc` o `Intro`. En **Configuración → A
 
 ### Velocidad de las respuestas
 
-Las órdenes directas no usan la IA y responden al momento. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 7,4 s a 2,1 s (una sola medición; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
+Las órdenes directas no usan la IA y responden al momento. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 5,6–7,4 s a 2,1–4,1 s (dos mediciones; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
 
 ## Configuración
 
