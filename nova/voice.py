@@ -12,10 +12,12 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from .config_manager import ConfigManager, expand_path
+from .config_manager import FROZEN, ConfigManager, expand_path
 from .rules import normalize
 
-VOSK_HELP = ("Descarga «vosk-model-small-es-0.42» con  python scripts\\descargar_modelo_vosk.py  "
+VOSK_HELP = ("Vuelve a ejecutar el instalador de Nova AI o elige otra carpeta en "
+             "Configuración → Voz." if FROZEN else
+             "Descarga «vosk-model-small-es-0.42» con  python scripts\\descargar_modelo_vosk.py  "
              "(o desde https://alphacephei.com/vosk/models) y revisa la ruta en Configuración → Voz.")
 
 

@@ -6,13 +6,18 @@ import copy
 import json
 import os
 import shutil
+import sys
 import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+# Empaquetado como .exe, los datos del usuario viven junto al ejecutable.
+FROZEN = bool(getattr(sys, "frozen", False))
+PROJECT_DIR = Path(sys.executable if FROZEN else __file__).resolve().parent
+if not FROZEN:
+    PROJECT_DIR = PROJECT_DIR.parent
 CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 

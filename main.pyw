@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 

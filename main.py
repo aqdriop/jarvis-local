@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from nova import win32
 from nova.config_manager import PROJECT_DIR
@@ -19,12 +20,25 @@ def setup_logging() -> None:
     sys.excepthook = lambda *info: logging.critical("Error no controlado", exc_info=info)
 
 
+def diagnose(arguments: list[str]) -> int:
+    from nova import diagnostico
+
+    correct, text = diagnostico.run(Path(arguments[0]) if arguments else None)
+    if not arguments:
+        win32.message_box(text[:1500], "Diagnóstico de Nova AI")
+    else:
+        print(text)
+    return 0 if correct else 1
+
+
 def main() -> int:
     setup_logging()
     if sys.version_info < (3, 11):
         win32.message_box("Nova AI necesita Python 3.11 de 64 bits.")
         return 1
     win32.set_dpi_awareness()
+    if "--diagnostico" in sys.argv:
+        return diagnose(sys.argv[sys.argv.index("--diagnostico") + 1:])
     if not win32.claim_single_instance():
         win32.message_box("Nova AI ya está abierta.")
         return 0
