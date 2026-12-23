@@ -1,1 +1,1 @@
-"""Interfaz CustomTkinter de Nova AI."""
+"""Interfaz web local de Nova AI (HTML, CSS y JavaScript dentro de una ventana)."""

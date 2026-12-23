@@ -24,6 +24,11 @@ EXTERNAL = "activo"
 OWNED = "iniciado por Nova"
 
 
+# Mismo contexto en todas las llamadas: si cambiara, Ollama volvería a cargar el modelo.
+NUM_CTX = 2048
+KEEP_ALIVE = "30m"  # el modelo sigue en memoria entre preguntas
+
+
 class OllamaError(RuntimeError):
     pass
 
@@ -136,8 +141,9 @@ class OllamaClient:
              on_text: Callable[[str], None] | None = None, schema: dict | None = None) -> str:
         if is_cloud_model(model):
             raise OllamaError("Los modelos en la nube están desactivados para proteger tu privacidad.")
-        payload: dict = {"model": model, "messages": messages, "stream": True,
-                         "options": {"temperature": 0 if schema else 0.6, "num_predict": 200 if schema else 700}}
+        payload: dict = {"model": model, "messages": messages, "stream": True, "keep_alive": KEEP_ALIVE,
+                         "options": {"temperature": 0 if schema else 0.6, "num_ctx": NUM_CTX,
+                                     "num_predict": 120 if schema else 320}}
         if schema:
             payload["format"] = schema
         parts: list[str] = []
@@ -152,6 +158,15 @@ class OllamaClient:
         if not done:
             raise OllamaError("La respuesta de Ollama quedó incompleta.")
         return "".join(parts).strip()
+
+    def warm(self, model: str, system: str, cancel: threading.Event) -> None:
+        """Carga el modelo y procesa las instrucciones antes de la primera pregunta."""
+        if is_cloud_model(model):
+            return
+        payload = {"model": model, "messages": [{"role": "system", "content": system}], "stream": True,
+                   "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX, "num_predict": 1}}
+        for _item in self._stream("/api/chat", payload, cancel, timeout=180):
+            pass
 
     def pull(self, model: str, cancel: threading.Event, on_progress: Callable[[str], None]) -> None:
         """Descarga un modelo. Solo debe llamarse tras confirmación del usuario."""

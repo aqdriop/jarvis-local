@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Nada se carga de Internet: la página solo usa archivos de esta carpeta. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self'; script-src 'self' file: 'unsafe-eval'">
+  <title>Nova AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#38bdf8"/><stop offset=".36" stop-color="#38bdf8"/>
+        <stop offset=".37" stop-color="#a0653a"/><stop offset=".55" stop-color="#a0653a"/>
+        <stop offset=".56" stop-color="#ff5a1f"/><stop offset=".76" stop-color="#ff7a1f"/>
+        <stop offset=".77" stop-color="#e9c46a"/><stop offset="1" stop-color="#e9c46a"/>
+      </linearGradient>
+      <symbol id="logo" viewBox="0 0 64 64">
+        <path d="M18 49V15L46 49V15" fill="none" stroke="url(#liquid)" stroke-width="11"
+              stroke-linecap="round" stroke-linejoin="round" style="stroke:url(#liquid)"/>
+        <path d="M18 49V15L46 49V15" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round" transform="translate(-3 -1)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <canvas id="space"></canvas>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <div id="app">
+    <aside class="glass">
+      <div class="brand">
+        <svg class="logo"><use href="#logo"/></svg>
+        <div><b>NOVA</b><span>asistente local</span></div>
+      </div>
+      <nav id="nav">
+        <span class="indicator"></span>
+        <button data-view="home" class="active"><em>✦</em>Asistente</button>
+        <button data-view="quick"><em>⚡</em>Accesos y macros</button>
+        <button data-view="settings"><em>⚙</em>Configuración</button>
+        <button data-view="history"><em>◷</em>Historial</button>
+      </nav>
+      <div class="status">
+        <div class="chip" id="ollamaChip" data-state="starting"><i></i><span>IA iniciando…</span></div>
+        <div class="chip" id="micChip" data-state="inactivo"><i></i><span>Micrófono inactivo</span></div>
+        <small id="version"></small>
+      </div>
+    </aside>
+
+    <main>
+      <!-- ASISTENTE -->
+      <section class="view active" id="view-home">
+        <div class="chat-column">
+          <header><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito.</p></header>
+          <div id="chat" aria-live="polite"></div>
+          <div class="suggestions" id="suggestions"></div>
+          <form id="composer" class="glass">
+            <input id="input" autocomplete="off" placeholder="Escribe una orden o pregunta…" maxlength="2000">
+            <button type="submit" class="send" title="Enviar">➤</button>
+          </form>
+        </div>
+        <div class="rail">
+          <div class="orb-box glass">
+            <button id="orb" data-state="inactivo" title="Escuchar">
+              <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+              <span class="core">
+                <svg viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0M12 17.5V21m-3 0h6"/></svg>
+              </span>
+              <span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </button>
+            <strong id="orbText">Escuchar</strong>
+            <button id="cancel" class="ghost">Cancelar</button>
+            <label class="switch"><input type="checkbox" id="wakeSwitch"><span></span><b id="wakeLabel">Escucha continua</b></label>
+            <label class="switch"><input type="checkbox" id="speechSwitch"><span></span><b>Respuesta por voz</b></label>
+          </div>
+          <div class="card glass">
+            <h3>Última acción</h3>
+            <p id="lastAction" class="muted">Todavía no hay acciones.</p>
+          </div>
+          <div class="card glass grow">
+            <h3>Actividad</h3>
+            <ul id="log"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCESOS Y MACROS -->
+      <section class="view" id="view-quick">
+        <header><h1>Accesos <span class="electric">rápidos</span></h1><p>Un clic para abrir, una macro para automatizar.</p></header>
+        <div id="shortcuts" class="tiles"></div>
+        <div class="split">
+          <div class="scroll"><h2>Macros</h2><div id="macros"></div></div>
+          <div class="card glass runner">
+            <h3 id="runTitle">Progreso</h3>
+            <div class="progress"><i id="progressBar"></i></div>
+            <p id="progressText" class="muted">Ejecuta una macro o mira sus pasos.</p>
+            <ol id="steps"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONFIGURACIÓN -->
+      <section class="view" id="view-settings">
+        <header class="row">
+          <div><h1>Configuración</h1><p>Todo se guarda en tu equipo.</p></div>
+          <button id="save" class="primary">Guardar cambios</button>
+        </header>
+        <div class="tabs" id="tabs">
+          <button data-tab="voz" class="active">Voz</button>
+          <button data-tab="ia">IA local</button>
+          <button data-tab="apps">Aplicaciones</button>
+          <button data-tab="webs">Webs y accesos</button>
+          <button data-tab="macros">Macros</button>
+          <button data-tab="look">Apariencia</button>
+        </div>
+        <div class="panel glass scroll">
+          <div class="tab active" id="tab-voz">
+            <label>Micrófono<span class="inline"><select id="mic"></select><button data-call="refresh_devices">Actualizar</button></span></label>
+            <label>Modelo Vosk (carpeta)<span class="inline"><input id="vosk"><button data-browse="folder" data-target="vosk">Examinar</button></span></label>
+            <label>Palabra clave<input id="wake"></label>
+            <label>Variantes (con comas)<input id="variants"></label>
+            <label>Voz de salida<span class="inline"><select id="voice"></select><button id="testVoice">Probar</button></span></label>
+            <label>Velocidad <output id="rateOut"></output><input type="range" id="rate" min="80" max="350" step="10"></label>
+            <label>Volumen de la voz <output id="volOut"></output><input type="range" id="volume" min="0" max="1" step="0.05"></label>
+            <label>Carpeta de capturas<span class="inline"><input id="captures"><button data-browse="folder" data-target="captures">Examinar</button></span></label>
+            <label>Paso de volumen (%)<input id="step" type="number" min="1" max="100"></label>
+            <label class="switch"><input type="checkbox" id="confirmClose"><span></span><b>Pedir confirmación antes de cerrar ventanas</b></label>
+          </div>
+          <div class="tab" id="tab-ia">
+            <label>Modelo<span class="inline"><input id="model" list="models"><button data-call="refresh_models">Detectar</button></span></label>
+            <datalist id="models"></datalist>
+            <p id="modelInfo" class="muted">Modelos instalados: sin comprobar.</p>
+            <label>Ruta de ollama.exe (opcional)<span class="inline"><input id="ollamaPath"><button data-browse="exe" data-target="ollamaPath">Examinar</button></span></label>
+            <label>Dirección local<input id="ollamaUrl"></label>
+            <label>Espera al arrancar (s)<input id="ollamaTimeout" type="number" min="1" max="300"></label>
+            <label class="switch"><input type="checkbox" id="confirmAi"><span></span><b>Confirmar las acciones que interprete la IA (recomendado)</b></label>
+            <div class="buttons">
+              <button data-call="reconnect_ollama">Reconectar Ollama</button>
+              <button id="pull" class="primary">Descargar modelo…</button>
+              <button data-call="cancel_pull" class="ghost">Cancelar descarga</button>
+            </div>
+            <p id="pullStatus"></p>
+            <p class="muted">Ollama se instala aparte: https://ollama.com/download/windows<br>
+              También en PowerShell: <code>ollama pull qwen2.5:1.5b</code><br>
+              Los modelos «cloud» están bloqueados porque envían tus consultas fuera del equipo.</p>
+          </div>
+          <div class="tab" id="tab-apps">
+            <label>Aplicación<select id="appChoice"></select></label>
+            <label>Identificador<input id="appKey"></label>
+            <label>Nombre visible<input id="appName"></label>
+            <label>Alias (con comas)<input id="appAlias"></label>
+            <label>Rutas (separadas por ;)<span class="inline"><input id="appPaths"><button data-browse="exe" data-target="appPaths">Examinar</button></span></label>
+            <label>Proceso (para cerrar)<input id="appProcess"></label>
+            <div class="buttons"><button id="saveApp" class="primary">Guardar aplicación</button><button id="deleteApp" class="danger">Eliminar</button></div>
+            <p class="muted">Las rutas admiten %VARIABLES% y comodines *. Se usa la primera que exista.</p>
+          </div>
+          <div class="tab" id="tab-webs">
+            <h3>Webs</h3><div id="webRows" class="rows"></div>
+            <button id="addWeb">+ Añadir web</button>
+            <h3>Accesos rápidos</h3><div id="shortcutRows" class="rows"></div>
+            <button id="addShortcut">+ Añadir acceso</button>
+            <p class="muted">Se guardan con «Guardar cambios».</p>
+          </div>
+          <div class="tab" id="tab-macros">
+            <label>Macro<select id="macroChoice"></select></label>
+            <label>Identificador<input id="macroKey"></label>
+            <textarea id="macroJson" spellcheck="false"></textarea>
+            <div class="buttons">
+              <button id="validateMacro">Validar</button>
+              <button id="saveMacro" class="primary">Guardar macro</button>
+              <button id="deleteMacro" class="danger">Eliminar</button>
+            </div>
+            <div class="buttons">
+              <button id="capturePoint">Capturar coordenadas (5 s)</button>
+              <button id="captureImage">Capturar imagen…</button>
+              <button id="importImage">Importar imagen…</button>
+              <input id="calibration" readonly placeholder="Resultado para copiar en la macro">
+            </div>
+          </div>
+          <div class="tab" id="tab-look">
+            <label class="switch"><input type="checkbox" id="introSwitch"><span></span><b>Animación de inicio con líquidos</b></label>
+            <label class="switch"><input type="checkbox" id="animSwitch"><span></span><b>Fondo y efectos animados</b></label>
+            <p class="muted">Desactiva los efectos si tu equipo va justo o prefieres menos movimiento.</p>
+            <div class="buttons"><button id="replay">Ver la animación de inicio</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORIAL -->
+      <section class="view" id="view-history">
+        <header class="row">
+          <div><h1>Historial</h1><p>Consultarlo nunca vuelve a ejecutar nada.</p></div>
+          <div class="inline">
+            <div class="tabs" id="filter"><button data-filter="all" class="active">Todo</button><button data-filter="error">Errores</button></div>
+            <button id="clearHistory" class="danger">Borrar</button>
+          </div>
+        </header>
+        <div id="history" class="scroll"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal" hidden>
+    <div class="dialog glass" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle"></h2>
+      <pre id="modalText"></pre>
+      <div class="buttons"><button id="modalNo" class="ghost">Cancelar</button><button id="modalYes" class="primary">Confirmar</button></div>
+    </div>
+  </div>
+  <div id="toasts"></div>
+
+  <div id="intro" hidden>
+    <canvas id="introScene"></canvas>
+    <canvas id="introDrops"></canvas>
+    <div class="intro-title"><h1>NOVA <span>AI</span></h1><p>todo ocurre en tu equipo</p></div>
+    <button id="skip">Saltar ▸</button>
+  </div>
+
+  <script src="demo.js"></script>
+  <script src="intro.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

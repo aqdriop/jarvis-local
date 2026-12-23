@@ -1,4 +1,4 @@
-"""Interfaz real: navegación, órdenes, macro con diálogo, capturas y ciclo de vida de main.pyw."""
+"""Interfaz real (WebView2): intro, navegación, órdenes, diálogo y ciclo de vida de main.pyw."""
 import base64
 import io
 import shutil
@@ -6,7 +6,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import traceback
 from pathlib import Path
 
 from common import ROOT, check, finish, note, publish
@@ -21,14 +20,13 @@ win32.set_dpi_awareness()
 work = Path(tempfile.mkdtemp())
 
 
-def shot(window, name, width=1000):
+def shot(name, width=1000):
     from PIL import ImageGrab
 
-    window.attributes("-topmost", True)
-    pump(window, 1.2)
-    box = (window.winfo_rootx(), window.winfo_rooty(),
-           window.winfo_rootx() + window.winfo_width(), window.winfo_rooty() + window.winfo_height())
-    image = ImageGrab.grab(bbox=box).convert("RGB")
+    handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
+    win32.activate_window(handle)
+    time.sleep(0.3)
+    image = ImageGrab.grab().convert("RGB")
     image.thumbnail((width, width))
     for quality in (70, 55, 40, 28):
         buffer = io.BytesIO()
@@ -40,66 +38,85 @@ def shot(window, name, width=1000):
     note(f"captura {name}: {image.size} calidad {quality}")
 
 
-def pump(window, seconds):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        window.update()
-        time.sleep(0.02)
-
-
 def ui():
-    from nova.ui.app import NovaApp
+    import webview
 
-    errors = []
+    from nova.ui.app import create
+
     config = ConfigManager(work / "config.json")
     events = EventBus()
     assistant = Assistant(config, events, History(work / "historial.jsonl"))
-    app = NovaApp(config, assistant)
-    app.report_callback_exception = lambda *info: errors.append("".join(traceback.format_exception(*info)))
-    app.geometry("1100x720+0+0")
-    pump(app, 8)
-    home = app.pages["Inicio / Asistente"]
-    for text in ("ayuda", "qué hora es", "toma una captura", "abre photoshop", "¿Qué es un agujero negro?"):
-        home.entry.insert(0, text)
-        home.send()
-        pump(app, 3)
-    shot(app, "inicio")
-    app.show("Accesos y macros")
-    app.pages["Accesos y macros"].preview("nota_de_prueba")
-    assistant.run_macro("roblox_publicar")
-    pump(app, 3)
-    shot(app, "macros")
-    app.show("Configuración")
-    settings = app.pages["Configuración"]
-    for tab in ("Voz", "IA local", "Aplicaciones", "Macros"):
-        settings.tabs.set(tab)
-        pump(app, 1)
-        shot(app, "config-" + tab.split()[0].lower(), 900)
-    assert settings.save(), "no se pudo guardar"
-    assert settings.save(), "segundo guardado"
-    settings.load_app("vscode")
-    settings.save_app()
-    settings.load_macro("nota_de_prueba")
-    settings.save_macro(True)
-    pump(app, 2)
-    app.show("Historial")
-    pump(app, 1)
-    shot(app, "historial", 900)
+    window, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
+    failures, results = [], {}
 
-    # Confirmación visible: una macro pide permiso y el usuario la rechaza.
-    from nova.ui.common import ConfirmDialog
+    def js(code):
+        return window.evaluate_js(code)
 
-    assistant.run_macro("nota_de_prueba")
-    pump(app, 2)
-    dialogs = [w for w in app.winfo_children() if isinstance(w, ConfirmDialog)]
-    assert len(dialogs) == 1, dialogs
-    shot(dialogs[0], "dialogo", 700)
-    dialogs[0]._answer(False)
-    pump(app, 2)
+    def wait_js(code, timeout=30):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if js(code):
+                return
+            time.sleep(0.25)
+        raise AssertionError(f"no se cumplió: {code}")
+
+    def send(text):
+        js(f"document.getElementById('input').value = {text!r};"
+           "document.getElementById('composer').requestSubmit()")
+
+    def drive():
+        try:
+            window.events.loaded.wait(30)
+            js("window.__errors = []; window.addEventListener('error', e => window.__errors.push(e.message))")
+            wait_js("!document.getElementById('intro').hidden", 20)
+            # Fotogramas por segundo que consigue la intro en esta máquina (sin GPU).
+            js("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f) })()")
+            time.sleep(2.5)
+            results["fps"] = js("window.__frames") / 2.5
+            shot("intro-caida")
+            wait_js("document.getElementById('intro').classList.contains('titled')", 90)
+            shot("intro-espacio")
+            wait_js("document.getElementById('intro').hidden", 90)
+            time.sleep(2)
+            for text in ("ayuda", "qué hora es", "toma una captura", "¿Qué es un agujero negro?"):
+                send(text)
+                time.sleep(2)
+            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 120)
+            shot("inicio")
+            js("window.nova.show('quick'); window.pywebview.api.run_macro('nota_de_prueba')")
+            wait_js("!document.getElementById('modal').hidden")
+            time.sleep(1)
+            shot("dialogo")
+            js("document.getElementById('modalNo').click()")
+            wait_js("document.getElementById('modal').hidden")
+            js("window.nova.show('quick'); window.pywebview.api.run_macro('roblox_publicar')")
+            time.sleep(2)
+            shot("macros")
+            js("window.nova.show('settings')")
+            time.sleep(1.5)
+            shot("config-voz")
+            results["mics"] = js("document.getElementById('mic').options.length")
+            results["voices"] = js("document.getElementById('voice').options.length")
+            js("document.getElementById('rate').value = 210; document.getElementById('save').click()")
+            wait_js("document.querySelector('#toasts .toast') !== null")
+            results["toast"] = js("document.querySelector('#toasts .toast').textContent")
+            js("window.nova.show('history')")
+            time.sleep(1.5)
+            shot("historial")
+            results["errors"] = js("window.__errors")
+        except Exception as exc:
+            failures.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            window.destroy()
+
+    webview.start(drive, gui="edgechromium", private_mode=True)
     entries = assistant.history.entries(20)
-    app.close()
-    assert not errors, errors
-    return "\n" + "\n".join(f"   {e['estado']}: {e['comando']} → {e['resultado'][:200]}" for e in reversed(entries))
+    assistant.shutdown()
+    assert not failures, failures
+    assert not results["errors"], results
+    assert ConfigManager(work / "config.json").section("voz")["velocidad"] == 210, results
+    return (f"{results}\n" + "\n".join(f"   {e['estado']}: {e['comando']} → {e['resultado'][:160]}"
+                                      for e in reversed(entries)))
 
 
 def lifecycle():

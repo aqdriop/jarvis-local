@@ -168,6 +168,7 @@ class VoiceListener:
         self.is_speaking = is_speaking
         self.speech_ended_at = speech_ended_at
         self.transcriber = Transcriber()
+        self._noise: dict[str, float] = {}  # umbral calibrado por micrófono
         self._once = threading.Event()
         self._continuous = threading.Event()
         self._reload = threading.Event()
@@ -190,6 +191,16 @@ class VoiceListener:
 
     def cancel_once(self) -> None:
         self._once.clear()
+
+    def preload(self) -> None:
+        """Carga el modelo al abrir Nova para que «Escuchar» responda al instante."""
+        def task() -> None:
+            try:
+                self.transcriber.load(self.config.section("voz")["ruta_modelo_vosk"])
+            except VoiceError:
+                pass  # se explicará al intentar escuchar
+
+        threading.Thread(target=task, daemon=True, name="voz-modelo").start()
 
     def reload(self) -> None:
         self._reload.set()
@@ -244,13 +255,19 @@ class VoiceListener:
         except ImportError as exc:
             raise VoiceError("Falta SpeechRecognition (pip install -r requirements.txt).") from exc
         recognizer = sr.Recognizer()
-        recognizer.pause_threshold = 0.8
+        # Menos silencio al final = antes empieza a procesar.
+        recognizer.pause_threshold = 0.6
+        recognizer.non_speaking_duration = 0.35
         words = [voz["palabra_clave"], *voz["variantes_palabra_clave"]]
         awaiting_until, strict_wake = 0.0, True
         with sr.Microphone(device_index=self._device_index(voz["microfono"])) as source:
             if source.stream is None:
                 raise VoiceError("No se pudo abrir el micrófono.")
-            recognizer.adjust_for_ambient_noise(source, duration=0.6)
+            if voz["microfono"] in self._noise:
+                recognizer.energy_threshold = self._noise[voz["microfono"]]
+            else:
+                recognizer.adjust_for_ambient_noise(source, duration=0.4)
+                self._noise[voz["microfono"]] = recognizer.energy_threshold
             announced = None
             while self._wanted() and not self._reload.is_set():
                 if self.is_speaking():

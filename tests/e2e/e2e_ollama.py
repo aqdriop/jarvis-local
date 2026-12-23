@@ -46,6 +46,42 @@ def chat():
     return f"{time.monotonic() - start_time:.1f}s {answer!r}; procesos={processes()}"
 
 
+def latency():
+    """Segundos hasta poder leer la primera frase: en frío y esperando todo (antes) frente a ahora."""
+    import json
+    import urllib.request
+
+    from nova.assistant import SentenceSplitter
+
+    def unload():
+        body = json.dumps({"model": MODEL, "keep_alive": 0}).encode()
+        urllib.request.urlopen(f"{client.url}/api/generate" if hasattr(client, "url")
+                               else "http://localhost:11434/api/generate", data=body, timeout=30).read()
+        time.sleep(3)
+
+    def ask(question):
+        splitter, first = SentenceSplitter(), []
+        begin = time.monotonic()
+
+        def on_text(piece):
+            if splitter.feed(piece) and not first:
+                first.append(time.monotonic() - begin)
+
+        client.chat(MODEL, [{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": question}],
+                    threading.Event(), on_text=on_text)
+        total = time.monotonic() - begin
+        return (first[0] if first else total), total
+
+    question = "¿Por qué el cielo es azul?"
+    unload()
+    cold = ask(question)
+    unload()
+    client.warm(MODEL, CHAT_PROMPT, threading.Event())
+    warm = ask(question)
+    return (f"antes (modelo sin cargar, voz al final): {cold[1]:.1f}s | ahora (precargado, voz por frases): "
+            f"{warm[0]:.1f}s hasta la primera frase, {warm[1]:.1f}s en total")
+
+
 def classify():
     import json
 
@@ -89,7 +125,8 @@ def external():
 
 
 for name, function in (("arranque por Nova", start), ("descarga", pull), ("chat", chat),
-                       ("clasificación", classify), ("parada", stop), ("servidor externo", external)):
+                       ("latencia", latency), ("clasificación", classify), ("parada", stop),
+                       ("servidor externo", external)):
     check(name, function)
 note(sys.version)
 finish("e2e-ollama")

@@ -22,6 +22,7 @@ CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DEFAULT_CONFIG: dict[str, Any] = {
+    "interfaz": {"intro": True, "animaciones": True},
     "ollama": {
         "url": "http://localhost:11434",
         "modelo": "qwen2.5:1.5b",
@@ -173,7 +174,7 @@ def _strings(value: Any) -> bool:
 def validate_config(cfg: dict) -> list[str]:
     """Devuelve la lista de errores (vacía si la configuración es válida)."""
     errors: list[str] = []
-    for section in ("ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
+    for section in ("interfaz", "ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
         if not isinstance(cfg.get(section), dict):
             errors.append(f"La sección '{section}' debe ser un objeto.")
     if not isinstance(cfg.get("accesos_rapidos"), list):
@@ -202,7 +203,8 @@ def validate_config(cfg: dict) -> list[str]:
     if not _number(voz.get("volumen"), 0, 1):
         errors.append("voz.volumen debe estar entre 0 y 1.")
     for section, key in (("ollama", "confirmar_acciones_ia"), ("voz", "escucha_continua"),
-                         ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre")):
+                         ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre"),
+                         ("interfaz", "intro"), ("interfaz", "animaciones")):
         if not isinstance(cfg[section].get(key), bool):
             errors.append(f"{section}.{key} debe ser true o false.")
     if not isinstance(sistema.get("carpeta_capturas"), str) or not sistema["carpeta_capturas"].strip():

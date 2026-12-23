@@ -1,4 +1,8 @@
 {
+  "interfaz": {
+    "intro": true,
+    "animaciones": true
+  },
   "ollama": {
     "url": "http://localhost:11434",
     "modelo": "qwen2.5:1.5b",

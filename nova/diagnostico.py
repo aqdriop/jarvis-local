@@ -15,14 +15,26 @@ from .config_manager import PROJECT_DIR, ConfigManager
 
 
 def _interfaz(_config) -> str:
-    import customtkinter as ctk
+    import webview
 
-    window = ctk.CTk()
-    window.withdraw()
-    ctk.CTkButton(window, text="prueba").pack()
-    window.update()
-    window.destroy()
-    return "CustomTkinter carga"
+    from .ui.app import WEB
+
+    if not WEB.is_file():
+        raise RuntimeError(f"falta {WEB}")
+    result: dict = {}
+    window = webview.create_window("Diagnóstico de Nova AI", str(WEB), hidden=True)
+
+    def probe() -> None:
+        try:
+            window.events.loaded.wait(30)
+            result["ready"] = window.evaluate_js("typeof window.nova === 'object'")
+        finally:
+            window.destroy()
+
+    webview.start(probe, gui="edgechromium", private_mode=True)
+    if not result.get("ready"):
+        raise RuntimeError("WebView2 no cargó la interfaz")
+    return "WebView2 carga la interfaz"
 
 
 def _modelo_voz(config) -> str:

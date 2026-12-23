@@ -43,17 +43,19 @@ def main() -> int:
         win32.message_box("Nova AI ya está abierta.")
         return 0
     try:
-        from nova.ui.app import NovaApp
+        from nova.ui.app import run
     except ImportError as exc:
         logging.exception("Dependencias incompletas")
         win32.message_box(f"Falta una dependencia: {exc.name or exc}\n\nEjecuta:\n"
                           "python -m pip install -r requirements.txt")
         return 1
     try:
-        NovaApp().mainloop()
+        run()
     except Exception as exc:
         logging.exception("Nova AI se ha cerrado por un error")
-        win32.message_box(f"Nova AI se ha cerrado por un error:\n{exc}\n\nDetalles en datos\\nova.log")
+        win32.message_box(f"Nova AI se ha cerrado por un error:\n{exc}\n\nDetalles en datos\\nova.log\n\n"
+                          "Si menciona WebView2, instálalo desde "
+                          "https://developer.microsoft.com/microsoft-edge/webview2/")
         return 1
     return 0
 

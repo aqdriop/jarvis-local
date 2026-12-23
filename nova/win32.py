@@ -40,6 +40,8 @@ if IS_WINDOWS:
     user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user32.WindowFromPoint.restype = wintypes.HWND
     user32.WindowFromPoint.argtypes = [wintypes.POINT]
+    user32.GetAncestor.restype = wintypes.HWND
+    user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
 
     class _KEYBDINPUT(ctypes.Structure):
         _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
@@ -152,7 +154,11 @@ def point_belongs_to_us(x: int, y: int) -> bool:
     if not IS_WINDOWS:
         return False
     handle = user32.WindowFromPoint(wintypes.POINT(x, y))
-    return bool(handle) and window_pid(handle) == os.getpid()
+    if not handle:
+        return False
+    # WebView2 dibuja en otro proceso: hay que mirar la ventana principal que lo contiene.
+    root = user32.GetAncestor(handle, 2) or handle  # GA_ROOT
+    return window_pid(root) == os.getpid()
 
 
 def type_character(char: str) -> None:

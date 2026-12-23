@@ -1,5 +1,5 @@
 # Python 3.11 de 64 bits (Windows 11)
-customtkinter==5.2.2
+pywebview==6.2.1
 SpeechRecognition==3.14.3
 PyAudio==0.2.14
 vosk==0.3.45

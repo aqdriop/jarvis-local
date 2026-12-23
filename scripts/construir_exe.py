@@ -17,13 +17,22 @@ DIST = ROOT / "dist" / "NovaAI"
 
 
 def make_icon(path: Path) -> None:
+    """El mismo logo de la aplicación: una «N» de cristal con los cuatro líquidos."""
     from PIL import Image, ImageDraw
 
+    mask = Image.new("L", (256, 256), 0)
+    pen = ImageDraw.Draw(mask)
+    for line in ((72, 196, 72, 60), (72, 60, 184, 196), (184, 196, 184, 60)):
+        pen.line(line, fill=255, width=46)
+    for x, y in ((72, 196), (72, 60), (184, 196), (184, 60)):
+        pen.ellipse((x - 23, y - 23, x + 23, y + 23), fill=255)
+    liquid = Image.new("RGBA", (256, 256))
+    paint = ImageDraw.Draw(liquid)
+    for top, color in ((0, (56, 189, 248)), (91, (146, 84, 44)), (128, (255, 90, 31)), (165, (233, 196, 106))):
+        paint.rectangle((0, top, 256, 256), fill=(*color, 255))
     image = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    draw.ellipse((4, 4, 252, 252), fill=(15, 23, 42, 255))
-    draw.ellipse((40, 40, 216, 216), outline=(34, 211, 238, 255), width=22)
-    draw.ellipse((92, 92, 164, 164), fill=(34, 211, 238, 255))
+    ImageDraw.Draw(image).rounded_rectangle((4, 4, 252, 252), radius=56, fill=(9, 11, 28, 255))
+    image.paste(liquid, (0, 0), mask)
     image.save(path, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
 
 
@@ -39,7 +48,8 @@ def main() -> int:
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
         "--name", "NovaAI", "--icon", str(icon), "--paths", str(ROOT), "--specpath", str(build),
         "--distpath", str(ROOT / "dist"), "--workpath", str(build),
-        "--collect-all", "vosk", "--collect-all", "customtkinter", "--collect-submodules", "nova",
+        "--collect-all", "vosk", "--collect-all", "webview", "--collect-submodules", "nova",
+        "--add-data", f"{ROOT / 'nova' / 'ui' / 'web'};nova/ui/web",
     ]
     for module in ("main", "pyttsx3.drivers", "pyttsx3.drivers.sapi5", "comtypes.stream", "pycaw.pycaw"):
         command += ["--hidden-import", module]

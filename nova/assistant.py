@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import re
 import threading
 from datetime import datetime
 
@@ -17,7 +18,8 @@ from .rules import Intent, RuleEngine
 from .voice import Speaker, VoiceListener
 
 CHAT_PROMPT = (
-    "Eres Nova, una asistente de escritorio que responde en español, de forma breve y clara. "
+    "Eres Nova, una asistente de escritorio que responde en español. Contesta en una a tres frases "
+    "cortas, salvo que te pidan detalle. "
     "En esta conversación no puedes ejecutar acciones en el equipo: nunca digas que has abierto, "
     "cerrado o cambiado algo. Si te lo piden, sugiere una orden directa como «abre VS Code». "
     "No conoces información en tiempo real."
@@ -33,6 +35,24 @@ def _parse_json(text: str) -> object:
         return json.loads(text)
     except ValueError:
         return None
+
+
+class SentenceSplitter:
+    """Trocea la respuesta que llega poco a poco en frases que se puedan leer."""
+
+    _END = re.compile(r"(?<=[.!?…:;])\s+|\n+")
+
+    def __init__(self):
+        self._buffer = ""
+
+    def feed(self, piece: str) -> list[str]:
+        self._buffer += piece
+        *complete, self._buffer = self._END.split(self._buffer)
+        return [part.strip() for part in complete if part.strip()]
+
+    def flush(self) -> str:
+        rest, self._buffer = self._buffer.strip(), ""
+        return rest
 
 
 class Assistant:
@@ -51,6 +71,8 @@ class Assistant:
         self._confirmations: set[ConfirmRequest] = set()
         self._chat: list[dict] = []
         self._pending = ""
+        self._answering = threading.Event()  # hay una respuesta de IA llegando
+        self._hushed = threading.Event()  # el usuario pidió no leer el resto
         self.speaker = None
         self.listener = None
         self._build_ollama()
@@ -60,14 +82,27 @@ class Assistant:
             self.listener = VoiceListener(
                 config, lambda text: self.submit(text, "voz"),
                 lambda state, detail: events.emit("voice", state, detail),
-                self.speaker.speaking.is_set, lambda: self.speaker.ended_at,
+                self._is_speaking, lambda: self.speaker.ended_at,
             )
         self._worker_thread = threading.Thread(target=self._worker, daemon=True, name="asistente")
         self._worker_thread.start()
 
+    def _is_speaking(self) -> bool:
+        """Entre frase y frase de una respuesta, Nova sigue «hablando»."""
+        pending = (self._answering.is_set() and not self._hushed.is_set()
+                   and self.config.section("voz")["respuesta_hablada"])
+        return self.speaker.speaking.is_set() or pending
+
+    def hush(self) -> None:
+        self._hushed.set()
+        if self.speaker:
+            self.speaker.stop()
+
     def start(self) -> None:
         for warning in self.config.warnings:
             self.log(warning, "error")
+        if self.listener:
+            self.listener.preload()
         self.connect_ollama()
         threading.Thread(target=self._monitor, daemon=True, name="monitor-ollama").start()
         if self.listener and self.config.section("voz")["escucha_continua"]:
@@ -123,11 +158,20 @@ class Assistant:
                 return
             selected = self.config.section("ollama")["modelo"]
             self.events.emit("models", models, selected)
+            if self.client.has_model(selected, models):
+                self._warm(selected)
             if not self.client.has_model(selected, models):
                 self.log(f"El modelo «{selected}» no está instalado. Descárgalo desde Configuración → "
                          f"IA local o con:  ollama pull {selected}", "aviso")
 
         threading.Thread(target=task, daemon=True, name="ollama-modelos").start()
+
+    def _warm(self, model: str) -> None:
+        try:
+            self.client.warm(model, CHAT_PROMPT, self._closing)
+            self.log("IA lista para responder.")
+        except (ollama_client.OllamaError, ollama_client.Cancelled):
+            pass  # la primera pregunta mostrará el error, si sigue habiéndolo
 
     def pull_model(self, model: str) -> None:
         """La interfaz solo llama aquí después de que el usuario confirme."""
@@ -399,15 +443,26 @@ class Assistant:
             messages = [{"role": "system", "content": CHAT_PROMPT}, *self._chat,
                         {"role": "user", "content": text}]
             self.events.emit("stream_start")
+            sentences = SentenceSplitter()
+
+            def on_text(piece: str) -> None:
+                self.events.emit("stream", piece)
+                # La voz empieza con la primera frase, sin esperar a la respuesta completa.
+                if self.speaker and not self._hushed.is_set():
+                    for sentence in sentences.feed(piece):
+                        self.speaker.say(sentence)
+
+            self._hushed.clear()
+            self._answering.set()
             try:
-                answer = self.client.chat(model, messages, self._cancel,
-                                          on_text=lambda piece: self.events.emit("stream", piece))
+                answer = self.client.chat(model, messages, self._cancel, on_text=on_text)
+                if self.speaker and not self._hushed.is_set() and (rest := sentences.flush()):
+                    self.speaker.say(rest)
             finally:
+                self._answering.clear()
                 self.events.emit("stream_end")
             self._chat = (self._chat + [{"role": "user", "content": text},
                                         {"role": "assistant", "content": answer}])[-12:]
-            if self.speaker:
-                self.speaker.say(answer)
             self.record(text, answer, "ok", source)
         except ollama_client.Cancelled:
             self.record(text, "Respuesta cancelada.", "cancelado", source)
