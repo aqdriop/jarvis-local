@@ -279,3 +279,5 @@ body.lite * { backdrop-filter: none !important; }
 body.lite .aurora i, body.lite .logo, body.lite .electric, body.lite #orb, body.lite #orb .ring,
 body.lite #composer, body.lite #composer::before { animation: none !important; }
 body.lite #orb[data-state=escuchando] .ring, body.lite #orb[data-state=esperando] .ring { animation: ripple 1.8s steps(12) infinite !important; }
+
+.suggestions { flex-wrap: wrap; overflow: hidden; max-height: 34px; flex-shrink: 0; }
