@@ -168,7 +168,6 @@ class VoiceListener:
         self.is_speaking = is_speaking
         self.speech_ended_at = speech_ended_at
         self.transcriber = Transcriber()
-        self._noise: dict[str, float] = {}  # umbral calibrado por micrófono
         self._once = threading.Event()
         self._continuous = threading.Event()
         self._reload = threading.Event()
@@ -263,11 +262,7 @@ class VoiceListener:
         with sr.Microphone(device_index=self._device_index(voz["microfono"])) as source:
             if source.stream is None:
                 raise VoiceError("No se pudo abrir el micrófono.")
-            if voz["microfono"] in self._noise:
-                recognizer.energy_threshold = self._noise[voz["microfono"]]
-            else:
-                recognizer.adjust_for_ambient_noise(source, duration=0.4)
-                self._noise[voz["microfono"]] = recognizer.energy_threshold
+            recognizer.adjust_for_ambient_noise(source, duration=0.4)
             announced = None
             while self._wanted() and not self._reload.is_set():
                 if self.is_speaking():

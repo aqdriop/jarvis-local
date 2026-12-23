@@ -137,10 +137,12 @@ def listener_loop():
     play("abre youtube", "es_ES-davefx-medium")
     once = list(commands)
     listener.close()
-    assert len(continuous) == 1 and rules.parse(continuous[0]).action == "volume_up", (continuous, states)
-    assert once and rules.parse(once[0]).action == "open_web", (once, states)
-    return f"continua={continuous} pulsar={once}"
+    heard = f"continua={continuous} pulsar={once}"
+    assert len(continuous) == 1 and getattr(rules.parse(continuous[0]), "action", None) == "volume_up", (heard, states)
+    assert once and getattr(rules.parse(once[0]), "action", None) == "open_web", (heard, states)
+    return heard
 
 
-check("micrófono real: escucha continua y botón", listener_loop)
+for attempt in (1, 2, 3):
+    check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop)
 finish("e2e-voz")
