@@ -1,0 +1,162 @@
+"""Interfaz real (WebView2): intro, navegación, órdenes, diálogo y ciclo de vida de main.pyw."""
+import base64
+import io
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from common import ROOT, check, finish, note, publish
+
+from nova import win32
+from nova.assistant import Assistant
+from nova.config_manager import ConfigManager
+from nova.events import EventBus
+from nova.history import History
+
+win32.set_dpi_awareness()
+work = Path(tempfile.mkdtemp())
+
+
+def shot(name, width=1000):
+    from PIL import ImageGrab
+
+    handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
+    win32.activate_window(handle)
+    time.sleep(0.3)
+    image = ImageGrab.grab().convert("RGB")
+    image.thumbnail((width, width))
+    for quality in (70, 55, 40, 28):
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=quality, optimize=True)
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        if len(encoded) < 128000:
+            break
+    publish(f"shot-{name}", summary=encoded[:64000], text=encoded[64000:])
+    note(f"captura {name}: {image.size} calidad {quality}")
+
+
+def ui():
+    import webview
+
+    from nova.ui.app import create
+
+    config = ConfigManager(work / "config.json")
+    events = EventBus()
+    assistant = Assistant(config, events, History(work / "historial.jsonl"))
+    window, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
+    failures, results = [], {}
+
+    def js(code):
+        return window.evaluate_js(code)
+
+    def wait_js(code, timeout=30):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if js(code):
+                return
+            time.sleep(0.25)
+        raise AssertionError(f"no se cumplió: {code}")
+
+    def send(text):
+        js(f"document.getElementById('input').value = {text!r};"
+           "document.getElementById('composer').requestSubmit()")
+
+    def drive():
+        try:
+            window.events.loaded.wait(30)
+            js("window.__errors = []; window.addEventListener('error', e => window.__errors.push(e.message))")
+            results["webgl2"] = js("!!document.createElement('canvas').getContext('webgl2')")
+            results["reducido"] = js("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            note(str(results))
+            wait_js("!document.getElementById('intro').hidden", 60)
+            # Fotogramas por segundo que consigue la intro en esta máquina (sin GPU).
+            js("window.__frames = 0; (function f(){ window.__frames++; requestAnimationFrame(f) })()")
+            time.sleep(2.5)
+            results["fps"] = js("window.__frames") / 2.5
+            shot("intro-caida")
+            results["intro"] = js("JSON.stringify(window.__intro)")
+            wait_js("document.getElementById('intro').classList.contains('titled')", 90)
+            shot("intro-espacio")
+            wait_js("document.getElementById('intro').hidden", 90)
+            time.sleep(2)
+            for text in ("ayuda", "qué hora es", "toma una captura", "¿Qué es un agujero negro?"):
+                send(text)
+                time.sleep(2)
+            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 120)
+            shot("inicio")
+            js("window.nova.show('quick'); window.pywebview.api.run_macro('nota_de_prueba')")
+            wait_js("!document.getElementById('modal').hidden")
+            time.sleep(1)
+            shot("dialogo")
+            js("document.getElementById('modalNo').click()")
+            wait_js("document.getElementById('modal').hidden")
+            js("window.nova.show('quick'); window.pywebview.api.run_macro('roblox_publicar')")
+            time.sleep(2)
+            shot("macros")
+            js("window.nova.show('settings')")
+            time.sleep(1.5)
+            shot("config-voz")
+            results["mics"] = js("document.getElementById('mic').options.length")
+            results["voices"] = js("document.getElementById('voice').options.length")
+            js("document.getElementById('rate').value = 210; document.getElementById('save').click()")
+            wait_js("document.querySelector('#toasts .toast') !== null")
+            results["toast"] = js("document.querySelector('#toasts .toast').textContent")
+            js("window.nova.show('history')")
+            time.sleep(1.5)
+            shot("historial")
+            results["errors"] = js("window.__errors")
+        except Exception as exc:
+            failures.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            window.destroy()
+
+    webview.start(drive, gui="edgechromium", private_mode=True)
+    entries = assistant.history.entries(20)
+    assistant.shutdown()
+    assert not failures, failures
+    assert not results["errors"], results
+    assert ConfigManager(work / "config.json").section("voz")["velocidad"] == 210, results
+    return (f"{results}\n" + "\n".join(f"   {e['estado']}: {e['comando']} → {e['resultado'][:160]}"
+                                      for e in reversed(entries)))
+
+
+def lifecycle():
+    """Lanza el programa como lo haría el usuario y comprueba que Ollama nace y muere con él."""
+    from nova.ollama_client import OllamaClient
+
+    client = OllamaClient()
+    assert not client.is_alive()
+    clone = work / "copia"
+    shutil.copytree(ROOT, clone, ignore=shutil.ignore_patterns(".git", "datos", "models"))
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    process = subprocess.Popen([str(pythonw), str(clone / "main.pyw")])
+    window = None
+    for _ in range(60):
+        time.sleep(1)
+        window = next((w for w in win32.list_windows() if w.title == "Nova AI"), None)
+        if window and client.is_alive():
+            break
+    log = clone / "datos" / "nova.log"
+    assert window and process.poll() is None, log.read_text("utf-8") if log.exists() else "sin ventana"
+    alive = client.is_alive()
+    second = subprocess.Popen([str(pythonw), str(clone / "main.pyw")])
+    time.sleep(4)
+    box = next((w for w in win32.list_windows() if w.pid != window.pid and w.title == "Nova AI"), None)
+    if box:
+        win32.request_close(box.handle)
+    second.wait(10)
+    win32.request_close(window.handle)
+    process.wait(20)
+    time.sleep(3)
+    assert alive and not client.is_alive(), (alive, client.is_alive())
+    text = log.read_text("utf-8") if log.exists() else ""
+    return ("pythonw abrió la ventana, inició Ollama y al cerrar lo detuvo; "
+            f"2.ª instancia avisada={bool(box)}; log={text!r}")
+
+
+check("interfaz", ui)
+check("main.pyw y ciclo de vida", lifecycle)
+finish("e2e-ui")

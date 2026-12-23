@@ -1,0 +1,3 @@
+Aquí van las imágenes de referencia para los pasos «clic_imagen».
+Se crean en tu equipo: Configuración → Macros → «Capturar imagen…».
+No se incluyen porque dependen de tu resolución, escalado, idioma y versión de cada programa.

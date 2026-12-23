@@ -1,0 +1,331 @@
+"""Puente entre la interfaz web y el asistente.
+
+No depende de la ventana: ``host`` aporta los diálogos y el foco, así que se
+puede probar en cualquier sistema. Los métodos públicos son los que la página
+puede llamar; todo lo interno empieza por ``_``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import queue
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from .. import __version__, ollama_client
+from ..assistant import Assistant
+from ..config_manager import PROJECT_DIR, ConfigError
+from ..events import EventBus
+from ..macro_engine import describe_step, is_critical_step, validate_macro
+from ..rules import Intent
+
+OLLAMA_LOOK = {
+    ollama_client.STOPPED: ("off", "IA apagada"),
+    ollama_client.STARTING: ("starting", "IA iniciando…"),
+    ollama_client.EXTERNAL: ("on", "Ollama activo"),
+    ollama_client.OWNED: ("on", "IA iniciada por Nova"),
+}
+VOICE_TEXT = {
+    "inactivo": "Micrófono inactivo",
+    "escuchando": "Te escucho…",
+    "esperando": "Di «{palabra}»",
+    "procesando": "Procesando…",
+    "error": "Error de micrófono",
+}
+# Claves que la página puede modificar en cada sección.
+EDITABLE = {
+    "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
+            "velocidad", "volumen", "escucha_continua", "respuesta_hablada"},
+    "ollama": {"modelo", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
+    "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
+    "interfaz": {"intro", "animaciones"},
+}
+
+
+def _fail(message: str) -> dict:
+    return {"ok": False, "error": message}
+
+
+class Api:
+    def __init__(self, assistant: Assistant, events: EventBus, host):
+        self._assistant = assistant
+        self._events = events
+        self._config = assistant.config
+        self._host = host
+        self._confirms: dict[int, object] = {}
+        self._next_id = 0
+        self._started = False
+        self._poll_lock = threading.Lock()
+
+    # --- Arranque y eventos --------------------------------------------------
+    def init(self) -> dict:
+        """Estado inicial. La primera llamada pone en marcha el asistente."""
+        if not self._started:
+            self._started = True
+            self._assistant.start()
+            self.refresh_devices()
+        return {"version": __version__, "config": self._config.snapshot(),
+                "history": self._assistant.history.entries(200)}
+
+    def poll(self) -> list:
+        """Espera (hasta 1 s) y devuelve los sucesos pendientes para pintarlos."""
+        with self._poll_lock:
+            out: list[dict] = []
+            for key, request in list(self._confirms.items()):
+                if request.done.is_set():  # cancelada o caducada
+                    del self._confirms[key]
+                    out.append({"name": "confirm_closed", "data": [key]})
+            try:
+                first = self._events.queue.get(timeout=0.05 if out else 1.0)
+            except queue.Empty:
+                return out
+            pending = [first]
+            while len(pending) < 300:
+                try:
+                    pending.append(self._events.queue.get_nowait())
+                except queue.Empty:
+                    break
+            for event in pending:
+                try:
+                    converted = self._convert(event.name, event.data)
+                except Exception:  # un evento defectuoso no debe parar el bucle
+                    logging.exception("Error al preparar el evento %s", event.name)
+                    continue
+                if converted:
+                    out.append(converted)
+            return out
+
+    def _convert(self, name: str, data: tuple) -> dict | None:
+        if name == "confirm":
+            request = data[0]
+            if request.done.is_set():
+                return None
+            self._next_id += 1
+            self._confirms[self._next_id] = request
+            self._host.attention()
+            return {"name": name, "data": [self._next_id, request.title, request.message]}
+        if name == "ollama":
+            state, label = OLLAMA_LOOK.get(data[0], ("off", str(data[0])))
+            return {"name": name, "data": [state, label, data[1]]}
+        if name == "voice":
+            state, detail = data
+            if state == "aviso":
+                return {"name": "log", "data": ["aviso", detail]}
+            word = self._config.section("voz")["palabra_clave"].capitalize()
+            return {"name": name, "data": [state, VOICE_TEXT.get(state, state).format(palabra=word), detail]}
+        if name == "action":
+            entry = self._assistant.history.entries(1)
+            return {"name": name, "data": [*data, entry[0] if entry else None]}
+        return {"name": name, "data": list(data)}
+
+    # --- Órdenes ---------------------------------------------------------------
+    def submit(self, text: str) -> None:
+        self._assistant.submit(str(text)[:2000])
+
+    def listen(self) -> None:
+        self._assistant.hush()
+        if self._assistant.listener:
+            self._assistant.listener.listen_once()
+
+    def cancel(self) -> None:
+        self._assistant.cancel_all()
+
+    def answer_confirm(self, key: int, accepted: bool) -> None:
+        request = self._confirms.pop(int(key), None)
+        if request:
+            request.answer(accepted is True)
+
+    def set_toggle(self, key: str, value: bool) -> dict:
+        if key not in ("escucha_continua", "respuesta_hablada"):
+            return _fail("Opción no permitida.")
+        try:
+            self._config.set_value("voz", key, bool(value))
+        except (ConfigError, OSError) as exc:
+            return _fail(f"No se pudo guardar: {exc}")
+        if key == "escucha_continua" and self._assistant.listener:
+            self._assistant.listener.set_continuous(bool(value))
+        if key == "respuesta_hablada" and not value:
+            self._assistant.hush()
+        return {"ok": True}
+
+    def shortcut(self, index: int) -> None:
+        shortcuts = self._config.section("accesos_rapidos")
+        if not 0 <= int(index) < len(shortcuts):
+            return
+        item = shortcuts[int(index)]
+        target = item["destino"]
+        if item["tipo"] == "web":
+            web = self._config.section("webs").get(target)
+            target = web["url"] if web else target
+        intent = Intent("open_app" if item["tipo"] == "app" else "open_web", target)
+        threading.Thread(target=self._assistant.execute, daemon=True,
+                         args=(intent, f"Acceso rápido: {item['etiqueta']}", "interfaz")).start()
+
+    def run_macro(self, key: str) -> None:
+        self._assistant.run_macro(str(key))
+
+    def preview_macro(self, key: str) -> list:
+        config = self._config.snapshot()
+        macro = config["macros"].get(key)
+        if not macro:
+            return []
+        return [{"text": describe_step(step, config), "critical": is_critical_step(step)}
+                for step in macro["pasos"]]
+
+    def history(self) -> list:
+        return self._assistant.history.entries(200)
+
+    def clear_history(self) -> list:
+        self._assistant.history.clear()
+        return self.history()
+
+    # --- Configuración -------------------------------------------------------
+    def _commit(self, data: dict) -> dict:
+        previous = self._config.snapshot()
+        try:
+            self._config.save(data)
+        except (ConfigError, OSError) as exc:
+            return _fail(str(exc))
+        self._assistant.apply_settings(previous)
+        return {"ok": True, "config": self._config.snapshot()}
+
+    def save_settings(self, changes: dict) -> dict:
+        data = self._config.snapshot()
+        for section, values in changes.items():
+            if section in EDITABLE and isinstance(values, dict):
+                data[section].update({k: v for k, v in values.items() if k in EDITABLE[section]})
+            elif section == "webs" and isinstance(values, dict):
+                data["webs"] = values
+            elif section == "accesos_rapidos" and isinstance(values, list):
+                data["accesos_rapidos"] = values
+            else:
+                return _fail(f"Sección no permitida: {section}")
+        return self._commit(data)
+
+    def save_app(self, key: str, entry: dict) -> dict:
+        key = str(key).strip().lower().replace(" ", "_")
+        if not key or not str(entry.get("nombre", "")).strip():
+            return _fail("Indica identificador y nombre.")
+        data = self._config.snapshot()
+        app = data["aplicaciones"].get(key, {})
+        app.update({k: entry[k] for k in ("nombre", "alias", "rutas", "proceso") if k in entry})
+        app.setdefault("alias", [])
+        app.setdefault("rutas", [])
+        data["aplicaciones"][key] = app
+        return self._commit(data)
+
+    def delete_app(self, key: str) -> dict:
+        data = self._config.snapshot()
+        if data["aplicaciones"].pop(key, None) is None:
+            return _fail("Esa aplicación no existe.")
+        data["accesos_rapidos"] = [a for a in data["accesos_rapidos"]
+                                   if not (a["tipo"] == "app" and a["destino"] == key)]
+        return self._commit(data)
+
+    def save_macro(self, key: str, text: str, store: bool) -> dict:
+        data = self._config.snapshot()
+        try:
+            macro = json.loads(text)
+        except ValueError as exc:
+            return _fail(f"JSON no válido: {exc}")
+        errors = validate_macro(macro, data)
+        if errors:
+            return _fail("\n".join(errors))
+        if not store:
+            return {"ok": True}
+        key = str(key).strip().lower().replace(" ", "_")
+        if not key:
+            return _fail("Indica un identificador para la macro.")
+        data["macros"][key] = macro
+        return self._commit(data)
+
+    def delete_macro(self, key: str) -> dict:
+        data = self._config.snapshot()
+        if data["macros"].pop(key, None) is None:
+            return _fail("Esa macro no existe.")
+        return self._commit(data)
+
+    # --- Dispositivos e IA ---------------------------------------------------
+    def refresh_devices(self) -> None:
+        def task() -> None:
+            from ..voice import VoiceError, list_microphones
+
+            try:
+                names = [name for _, name in list_microphones()]
+                self._events.emit("microphones", names)
+                if not names:
+                    self._events.emit("voice", "error", "No se ha detectado ningún micrófono.")
+            except (VoiceError, OSError) as exc:
+                self._events.emit("microphones", [])
+                self._events.emit("voice", "error", f"Micrófono no disponible: {exc}")
+
+        threading.Thread(target=task, daemon=True).start()
+        if self._assistant.speaker:
+            self._assistant.speaker.request_voices()
+
+    def test_voice(self) -> None:
+        if self._assistant.speaker:
+            self._assistant.speaker.say("Hola, soy Nova. Así suena mi voz.", force=True)
+
+    def refresh_models(self) -> None:
+        self._assistant.refresh_models()
+
+    def pull_model(self, model: str) -> None:
+        """La página solo llama aquí después de que el usuario confirme."""
+        if str(model).strip():
+            self._assistant.pull_model(str(model).strip())
+
+    def cancel_pull(self) -> None:
+        self._assistant.cancel_pull()
+
+    def reconnect_ollama(self) -> None:
+        self._assistant.connect_ollama()
+
+    # --- Archivos y calibración ----------------------------------------------
+    def browse(self, kind: str) -> str:
+        return self._host.browse(kind) or ""
+
+    def capture_point(self) -> dict:
+        """La cuenta atrás la muestra la página; aquí solo se lee el ratón."""
+        import pyautogui
+
+        x, y = pyautogui.position()
+        return {"ok": True, "text": f'"x": {x}, "y": {y}'}
+
+    def capture_corner(self, which: str) -> dict:
+        import pyautogui
+
+        point = pyautogui.position()
+        if which == "first":
+            self._corner = (point[0], point[1])
+            return {"ok": True}
+        first = getattr(self, "_corner", None)
+        if first is None:
+            return _fail("Falta la primera esquina.")
+        box = (min(first[0], point[0]), min(first[1], point[1]), max(first[0], point[0]), max(first[1], point[1]))
+        if box[2] - box[0] < 8 or box[3] - box[1] < 8:
+            return _fail("Zona demasiado pequeña; repite.")
+        from PIL import ImageGrab
+
+        picture = ImageGrab.grab(bbox=box)
+        folder = PROJECT_DIR / "imagenes"
+        folder.mkdir(exist_ok=True)
+        target = folder / f"referencia_{time.strftime('%Y%m%d_%H%M%S')}.png"
+        picture.save(target)
+        return {"ok": True, "text": f'"imagen": "imagenes/{target.name}"'}
+
+    def import_image(self) -> dict:
+        source = self._host.browse("image")
+        if not source:
+            return _fail("")
+        folder = PROJECT_DIR / "imagenes"
+        folder.mkdir(exist_ok=True)
+        target = folder / Path(source).name
+        if Path(source).resolve() != target.resolve():
+            if target.exists():  # no se sustituye nada en silencio
+                target = folder / f"{target.stem}_{time.strftime('%H%M%S')}{target.suffix}"
+            shutil.copy2(source, target)
+        return {"ok": True, "text": f'"imagen": {json.dumps("imagenes/" + target.name, ensure_ascii=False)}'}

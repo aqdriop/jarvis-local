@@ -1,0 +1,493 @@
+/* Lógica de la interfaz. Todo el texto variable se inserta con textContent:
+ * lo que llega del modelo, del micrófono o de ventanas nunca se interpreta. */
+'use strict';
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const split = (text, sep) => text.split(sep).map((s) => s.trim()).filter(Boolean);
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  let api = null, config = null, history = [], streamBubble = null, typing = null;
+  let microphones = [], voices = [], historyFilter = 'all';
+  const confirms = [];
+  const SUGGESTIONS = ['ayuda', 'qué hora es', 'abre YouTube', 'toma una captura', 'sube el volumen', 'ejecuta la macro nota de prueba'];
+  const STATUS = { ok: 'var(--green)', error: 'var(--red)', cancelado: 'var(--amber)', 'aclaración': 'var(--cyan)' };
+  const PALETTE = [['#22e4ff', '#3b6cff'], ['#8b5cf6', '#ff3fb4'], ['#ff7a1f', '#ff3f6c'], ['#34f5a5', '#0ea5e9'], ['#ffc857', '#ff7a1f']];
+  const DEFAULT_MIC = 'Predeterminado del sistema', AUTO_VOICE = 'Automática (español)', NEW = '(nuevo)';
+
+  // ---- Utilidades -----------------------------------------------------------
+  function toast(message, error = false) {
+    const node = el('div', { className: 'toast' + (error ? ' error' : ''), textContent: message });
+    $('toasts').append(node);
+    setTimeout(() => node.remove(), error ? 7000 : 3000);
+  }
+
+  function options(select, values, current) {
+    select.replaceChildren(...values.map((v) => el('option', { textContent: v, value: v })));
+    select.value = values.includes(current) ? current : values[0];
+  }
+
+  function ask(title, message, yes = 'Confirmar') {
+    return new Promise((resolve) => queueConfirm({ title, message, yes, done: resolve }));
+  }
+  function queueConfirm(item) {
+    confirms.push(item);
+    if (confirms.length === 1) showConfirm();
+  }
+  function showConfirm() {
+    const item = confirms[0];
+    $('modal').hidden = !item;
+    if (!item) return;
+    $('modalTitle').textContent = item.title;
+    $('modalText').textContent = item.message;
+    $('modalYes').textContent = item.yes || 'Confirmar';
+    $('modalNo').focus(); // por defecto, lo seguro
+    // Evita aceptar con un clic o una tecla que iban dirigidos a otra cosa.
+    $('modalYes').disabled = true;
+    setTimeout(() => { $('modalYes').disabled = false; }, 450);
+  }
+  function answerConfirm(value) {
+    const item = confirms.shift();
+    if (item) item.done(value);
+    showConfirm();
+  }
+
+  // ---- Chat -----------------------------------------------------------------
+  const stamp = () => new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  function scrollChat() { $('chat').scrollTop = $('chat').scrollHeight; }
+  function addMessage(role, text) {
+    const body = el('span', { textContent: text });
+    const bubble = el('div', { className: 'msg ' + role }, body, el('time', { textContent: stamp() }));
+    $('chat').append(bubble);
+    while ($('chat').children.length > 200) $('chat').firstChild.remove();
+    if (typing) $('chat').append(typing);
+    scrollChat();
+    return body;
+  }
+  function setBusy(busy) {
+    if (busy && !typing) {
+      typing = el('div', { className: 'msg nova' }, el('span', { className: 'typing' }, el('i'), el('i'), el('i')));
+      $('chat').append(typing);
+      scrollChat();
+    } else if (!busy && typing) { typing.remove(); typing = null; }
+  }
+  function addLog(level, text) {
+    $('log').prepend(el('li', { className: level, textContent: `${stamp()} · ${text}` }));
+    while ($('log').children.length > 80) $('log').lastChild.remove();
+  }
+
+  // ---- Accesos y macros -------------------------------------------------------
+  function renderQuick() {
+    $('shortcuts').replaceChildren(...config.accesos_rapidos.map((item, index) => {
+      const [a, b] = PALETTE[index % PALETTE.length];
+      const tile = el('button', { className: 'tile glass', onclick: () => api.shortcut(index) },
+        el('i', { textContent: item.etiqueta.slice(0, 1).toUpperCase() }),
+        el('b', { textContent: item.etiqueta }),
+        el('small', { textContent: item.tipo === 'app' ? 'Aplicación' : 'Web' }));
+      tile.style.setProperty('--a', a);
+      tile.style.setProperty('--b', b);
+      tile.style.animationDelay = `${index * 60}ms`;
+      return tile;
+    }));
+    $('macros').replaceChildren(...Object.entries(config.macros).map(([key, macro]) =>
+      el('div', { className: 'macro glass' }, el('b', { textContent: macro.nombre }),
+        el('p', { textContent: macro.descripcion || '' }),
+        el('div', { className: 'inline' },
+          el('button', { className: 'primary', textContent: '▶ Ejecutar', onclick: () => api.run_macro(key) }),
+          el('button', { textContent: 'Ver pasos', onclick: () => preview(key) })))));
+  }
+  async function preview(key) {
+    const steps = await api.preview_macro(key);
+    $('runTitle').textContent = config.macros[key].nombre;
+    $('progressBar').style.width = '0';
+    $('progressText').textContent = `${steps.length} pasos`;
+    renderSteps(steps.map((s) => (s.critical ? '⚠ ' : '') + s.text), steps.map((s) => s.critical));
+  }
+  function renderSteps(texts, critical = []) {
+    $('steps').replaceChildren(...texts.map((text, i) =>
+      el('li', { className: critical[i] ? 'critical' : '', textContent: `${i + 1}. ${text}` })));
+  }
+  async function macroProgress(key, index, total, text, state) {
+    $('runTitle').textContent = config.macros[key]?.nombre || 'Macro';
+    if (index === 1 && state === 'en curso') $('steps').replaceChildren();
+    while ($('steps').children.length < index) $('steps').append(el('li'));
+    const item = $('steps').children[index - 1];
+    item.textContent = `${index}. ${text} — ${state}`;
+    item.dataset.state = state;
+    item.scrollIntoView({ block: 'nearest' });
+    $('progressBar').style.width = `${(state === 'hecho' ? index : index - 1) / total * 100}%`;
+    $('progressText').textContent = `Paso ${index} de ${total}`;
+  }
+
+  // ---- Historial ---------------------------------------------------------------
+  function renderHistory() {
+    const list = history.filter((e) => historyFilter === 'all' || e.estado === 'error');
+    $('history').replaceChildren(...(list.length ? list.map((e, i) => {
+      const node = el('div', { className: 'entry glass' },
+        el('small', {}, `${e.fecha} · ${e.origen} · `, el('b', { textContent: e.estado })),
+        el('div', { className: 'cmd', textContent: e.comando }),
+        el('div', { className: 'muted', textContent: e.resultado }));
+      node.style.setProperty('--c', STATUS[e.estado] || 'var(--muted)');
+      node.style.animationDelay = `${Math.min(i, 12) * 45}ms`;
+      return node;
+    }) : [el('p', { className: 'muted', textContent: 'No hay entradas.' })]));
+  }
+
+  // ---- Configuración ----------------------------------------------------------
+  function fillSettings() {
+    const { voz, ollama, sistema, interfaz } = config;
+    options($('mic'), [DEFAULT_MIC, ...new Set([...microphones, voz.microfono].filter(Boolean))], voz.microfono || DEFAULT_MIC);
+    const voiceList = [['', AUTO_VOICE], ...voices];
+    if (voz.voz_tts && !voiceList.some(([id, name]) => id === voz.voz_tts || name === voz.voz_tts)) {
+      voiceList.push([voz.voz_tts, 'Voz guardada (no instalada)']);
+    }
+    $('voice').replaceChildren(...voiceList.map(([id, name]) => el('option', { value: id, textContent: name })));
+    $('voice').value = (voiceList.find(([id, name]) => id === voz.voz_tts || name === voz.voz_tts) || voiceList[0])[0];
+    const values = {
+      vosk: voz.ruta_modelo_vosk, wake: voz.palabra_clave, variants: voz.variantes_palabra_clave.join(', '),
+      rate: voz.velocidad, volume: voz.volumen, captures: sistema.carpeta_capturas, step: sistema.paso_volumen,
+      model: ollama.modelo, ollamaPath: ollama.ruta, ollamaUrl: ollama.url, ollamaTimeout: ollama.tiempo_inicio_s,
+    };
+    for (const [id, value] of Object.entries(values)) $(id).value = value;
+    $('confirmClose').checked = sistema.confirmar_cierre;
+    $('confirmAi').checked = ollama.confirmar_acciones_ia;
+    $('introSwitch').checked = interfaz.intro;
+    $('animSwitch').checked = interfaz.animaciones;
+    showSliders();
+    $('webRows').replaceChildren(...Object.entries(config.webs).map(([key, web]) =>
+      webRow(key, web.nombre, web.alias.join(', '), web.url)));
+    $('shortcutRows').replaceChildren(...config.accesos_rapidos.map((s) => shortcutRow(s.etiqueta, s.tipo, s.destino)));
+    fillChoice('appChoice', config.aplicaciones, loadApp);
+    fillChoice('macroChoice', config.macros, loadMacro);
+  }
+  function showSliders() {
+    $('rateOut').textContent = $('rate').value;
+    $('volOut').textContent = `${Math.round($('volume').value * 100)} %`;
+  }
+  const field = (value, placeholder) => el('input', { value, placeholder, title: placeholder });
+  const remover = () => el('button', { textContent: '✕', className: 'danger', title: 'Quitar', onclick: (e) => e.target.parentNode.remove() });
+  const webRow = (key = '', name = '', alias = '', url = 'https://') =>
+    el('div', {}, field(key, 'identificador'), field(name, 'nombre'), field(alias, 'alias, alias'), field(url, 'https://…'), remover());
+  function shortcutRow(label = '', type = 'app', target = '') {
+    const select = el('select', { title: 'tipo' });
+    options(select, ['app', 'web'], type);
+    return el('div', {}, field(label, 'etiqueta'), select, field(target, 'identificador'), remover());
+  }
+  function fillChoice(id, items, loader) {
+    const select = $(id), current = select.value;
+    const keys = Object.keys(items);
+    options(select, [...keys, NEW], keys.includes(current) || current === NEW ? current : keys[0] || NEW);
+    loader(select.value);
+  }
+  function loadApp(key) {
+    const app = config.aplicaciones[key] || {};
+    $('appKey').value = key === NEW ? '' : key;
+    $('appName').value = app.nombre || '';
+    $('appAlias').value = (app.alias || []).join(', ');
+    $('appPaths').value = (app.rutas || []).join('; ');
+    $('appProcess').value = app.proceso || '';
+  }
+  function loadMacro(key) {
+    const macro = config.macros[key] || { nombre: 'Mi macro', descripcion: '', confirmar_inicio: true, pasos: [{ accion: 'captura' }] };
+    $('macroKey').value = key === NEW ? '' : key;
+    $('macroJson').value = JSON.stringify(macro, null, 2);
+  }
+
+  function applyConfig(next) {
+    config = next;
+    document.body.classList.toggle('calm', !config.interfaz.animaciones);
+    $('wakeSwitch').checked = config.voz.escucha_continua;
+    $('speechSwitch').checked = config.voz.respuesta_hablada;
+    const word = config.voz.palabra_clave;
+    $('wakeLabel').textContent = `Escucha continua con «${word[0].toUpperCase() + word.slice(1)}»`;
+    renderQuick();
+  }
+  async function committed(result, message) {
+    if (!result.ok) { toast(result.error, true); return false; }
+    if (result.config) { applyConfig(result.config); fillSettings(); }
+    toast(message);
+    return true;
+  }
+
+  async function save() {
+    const webs = {};
+    for (const row of $('webRows').children) {
+      const [key, name, alias, url] = [...row.querySelectorAll('input')].map((i) => i.value.trim());
+      if (key) webs[key] = { nombre: name, alias: split(alias, ','), url };
+    }
+    const shortcuts = [...$('shortcutRows').children].map((row) => {
+      const [label, type, target] = [...row.querySelectorAll('input, select')].map((i) => i.value.trim());
+      return { etiqueta: label, tipo: type, destino: target };
+    });
+    return committed(await api.save_settings({
+      voz: {
+        microfono: $('mic').value === DEFAULT_MIC ? '' : $('mic').value,
+        ruta_modelo_vosk: $('vosk').value.trim(), palabra_clave: $('wake').value.trim().toLowerCase(),
+        variantes_palabra_clave: split($('variants').value, ','), voz_tts: $('voice').value,
+        velocidad: Number($('rate').value), volumen: Number($('volume').value),
+      },
+      sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked },
+      ollama: {
+        modelo: $('model').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
+        tiempo_inicio_s: Number($('ollamaTimeout').value), confirmar_acciones_ia: $('confirmAi').checked,
+      },
+      interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked },
+      webs, accesos_rapidos: shortcuts,
+    }), 'Configuración guardada.');
+  }
+
+  async function countdown(message, seconds) {
+    for (let s = seconds; s > 0; s--) {
+      $('calibration').value = `${message} en ${s}…`;
+      await wait(1000);
+    }
+  }
+  const calibrated = (result) => {
+    $('calibration').value = result.ok ? result.text : '';
+    if (!result.ok && result.error) toast(result.error, true);
+  };
+
+  // ---- Sucesos que llegan de Python ----------------------------------------
+  const handlers = {
+    message: (role, text) => addMessage(role, text),
+    stream_start: () => { setBusy(false); streamBubble = addMessage('nova', ''); },
+    stream: (piece) => { if (streamBubble) { streamBubble.textContent += piece; scrollChat(); } },
+    stream_end: () => { streamBubble = null; },
+    busy: (busy) => setBusy(busy),
+    log: (level, text) => addLog(level, text),
+    action: (command, result, status, entry) => {
+      $('lastAction').textContent = `${command.slice(0, 100)} → ${result}`;
+      $('lastAction').style.color = STATUS[status] || '';
+      addLog(status === 'error' ? 'error' : 'info', `${command.slice(0, 60)}: ${status}`);
+      if (entry) { history.unshift(entry); history.length = Math.min(history.length, 200); renderHistory(); }
+    },
+    voice: (state, label, detail) => {
+      $('micChip').dataset.state = state;
+      $('micChip').lastElementChild.textContent = label;
+      $('orb').dataset.state = state;
+      $('orbText').textContent = state === 'inactivo' ? 'Escuchar' : label;
+      if (state === 'error' && detail) { addLog('error', detail); addMessage('nova', detail); }
+    },
+    ollama: (state, label) => {
+      $('ollamaChip').dataset.state = state;
+      $('ollamaChip').lastElementChild.textContent = label;
+    },
+    models: (models, selected) => {
+      $('models').replaceChildren(...models.map((m) => el('option', { value: m })));
+      const has = models.some((m) => m === selected || m === `${selected}:latest`);
+      $('modelInfo').textContent = `Modelos instalados: ${models.join(', ') || 'ninguno'}.` +
+        (has ? '' : ` Falta «${selected}»: usa «Descargar modelo…».`);
+    },
+    pull: (text) => { $('pullStatus').textContent = text; },
+    microphones: (names) => { microphones = names; const v = config.voz.microfono; options($('mic'), [DEFAULT_MIC, ...new Set([...names, v].filter(Boolean))], v || DEFAULT_MIC); },
+    voices: (list) => {
+      voices = list;
+      const select = $('voice'), current = config.voz.voz_tts;
+      select.replaceChildren(...[['', AUTO_VOICE], ...voices].map(([id, name]) => el('option', { value: id, textContent: name })));
+      select.value = ([...voices].find(([id, name]) => id === current || name === current) || [''])[0];
+    },
+    confirm: (id, title, message) => queueConfirm({ id, title, message, done: (v) => api.answer_confirm(id, v) }),
+    confirm_closed: (id) => {
+      const at = confirms.findIndex((c) => c.id === id);
+      if (at >= 0) { confirms.splice(at, 1); if (at === 0) showConfirm(); }
+    },
+    macro: macroProgress,
+    macro_end: (key, status, result) => {
+      $('progressText').textContent = result;
+      $('progressText').style.color = STATUS[status] || '';
+      if (status === 'ok') $('progressBar').style.width = '100%';
+    },
+  };
+
+  async function pump() {
+    for (;;) {
+      try {
+        for (const event of await api.poll()) {
+          try { handlers[event.name]?.(...event.data); } catch (error) { console.error(event.name, error); }
+        }
+      } catch (error) {
+        console.error(error);
+        await wait(1000);
+      }
+    }
+  }
+
+  // ---- Fondo de estrellas -----------------------------------------------------
+  function stars() {
+    const canvas = $('space'), ink = canvas.getContext('2d');
+    let list = [], last = 0, width = 0, height = 0, meteor = null;
+    const resize = () => {
+      width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight;
+      list = Array.from({ length: Math.round(width * height / 9000) }, () => ({
+        x: Math.random() * width, y: Math.random() * height, z: Math.random(), phase: Math.random() * 7,
+      }));
+      paint(0);
+    };
+    function paint(now) {
+      ink.clearRect(0, 0, width, height);
+      const time = now / 1000;
+      for (const star of list) {
+        const x = (star.x + time * (2 + star.z * 9)) % width;
+        ink.globalAlpha = 0.25 + star.z * 0.5 + Math.sin(time * 2 + star.phase) * 0.2;
+        ink.fillStyle = star.z > 0.92 ? '#22e4ff' : '#dfe6ff';
+        ink.fillRect(x, star.y, 0.6 + star.z * 1.6, 0.6 + star.z * 1.6);
+      }
+      if (!meteor && Math.random() < 0.006) meteor = { x: Math.random() * width, y: Math.random() * height * 0.5, life: 1 };
+      if (meteor) {
+        const gradient = ink.createLinearGradient(meteor.x, meteor.y, meteor.x - 120, meteor.y - 55);
+        gradient.addColorStop(0, '#fff'); gradient.addColorStop(1, 'transparent');
+        ink.globalAlpha = meteor.life; ink.strokeStyle = gradient; ink.lineWidth = 1.6;
+        ink.beginPath(); ink.moveTo(meteor.x, meteor.y); ink.lineTo(meteor.x - 120, meteor.y - 55); ink.stroke();
+        meteor.x += 17; meteor.y += 8; meteor.life -= 0.04;
+        if (meteor.life <= 0) meteor = null;
+      }
+      ink.globalAlpha = 1;
+    }
+    const loop = (now) => {
+      // 30 fotogramas por segundo y en pausa si no se ve: poco consumo.
+      if (now - last > 33 && !document.hidden && config?.interfaz.animaciones && $('intro').hidden && !document.body.classList.contains('lite')) { last = now; paint(now); }
+      requestAnimationFrame(loop);
+    };
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(loop);
+  }
+
+  // ---- Navegación y botones ----------------------------------------------------
+  function show(name) {
+    const buttons = [...document.querySelectorAll('#nav button')];
+    buttons.forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+    const index = buttons.findIndex((b) => b.dataset.view === name);
+    document.querySelector('.indicator').style.transform = `translateY(${index * 48}px)`;
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+    document.body.classList.remove('reveal');
+    if (name === 'history') renderHistory();
+    if (name === 'settings') fillSettings();
+  }
+  function showTab(name) {
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
+  }
+
+  function bind() {
+    $('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.view); });
+    $('tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+    $('filter').addEventListener('click', (e) => {
+      if (!e.target.dataset.filter) return;
+      historyFilter = e.target.dataset.filter;
+      for (const b of $('filter').children) b.classList.toggle('active', b === e.target);
+      renderHistory();
+    });
+    const send = (text) => { if (text.trim()) api.submit(text.trim()); };
+    $('composer').onsubmit = (e) => { e.preventDefault(); send($('input').value); $('input').value = ''; };
+    $('suggestions').replaceChildren(...SUGGESTIONS.map((text, i) => {
+      const b = el('button', { type: 'button', textContent: text, onclick: () => send(text) });
+      b.style.animationDelay = `${i * 70}ms`;
+      return b;
+    }));
+    $('orb').onclick = () => api.listen();
+    $('cancel').onclick = () => api.cancel();
+    for (const [id, key] of [['wakeSwitch', 'escucha_continua'], ['speechSwitch', 'respuesta_hablada']]) {
+      $(id).onchange = async (e) => {
+        const result = await api.set_toggle(key, e.target.checked);
+        if (!result.ok) toast(result.error, true); else config.voz[key] = e.target.checked;
+      };
+    }
+    $('modalYes').onclick = () => answerConfirm(true);
+    $('modalNo').onclick = () => answerConfirm(false);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) answerConfirm(false); });
+
+    document.querySelectorAll('[data-call]').forEach((b) => { b.onclick = () => api[b.dataset.call](); });
+    document.querySelectorAll('[data-browse]').forEach((b) => {
+      b.onclick = async (e) => {
+        e.preventDefault();
+        const path = await api.browse(b.dataset.browse);
+        if (path) $(b.dataset.target).value = path;
+      };
+    });
+    $('rate').oninput = $('volume').oninput = showSliders;
+    $('save').onclick = save;
+    $('testVoice').onclick = async (e) => { e.preventDefault(); if (await save()) api.test_voice(); };
+    $('pull').onclick = async () => {
+      const model = $('model').value.trim();
+      if (model && await ask('Descargar modelo', `Se descargará «${model}» desde el registro de Ollama (necesita Internet y puede ocupar varios GB; qwen2.5:1.5b ronda 1 GB).`, 'Descargar')) api.pull_model(model);
+    };
+    $('appChoice').onchange = (e) => loadApp(e.target.value);
+    $('saveApp').onclick = async () => {
+      const key = $('appKey').value.trim().toLowerCase().replace(/ /g, '_');
+      const result = await api.save_app(key, { nombre: $('appName').value.trim(), alias: split($('appAlias').value, ','), rutas: split($('appPaths').value, ';'), proceso: $('appProcess').value.trim() });
+      if (await committed(result, 'Aplicación guardada.')) { $('appChoice').value = key; loadApp(key); }
+    };
+    $('deleteApp').onclick = async () => {
+      const key = $('appChoice').value;
+      if (key !== NEW && await ask('Eliminar aplicación', `¿Eliminar «${key}»?`, 'Eliminar')) committed(await api.delete_app(key), 'Aplicación eliminada.');
+    };
+    $('addWeb').onclick = () => $('webRows').append(webRow());
+    $('addShortcut').onclick = () => $('shortcutRows').append(shortcutRow());
+    $('macroChoice').onchange = (e) => loadMacro(e.target.value);
+    $('validateMacro').onclick = async () => committed(await api.save_macro('', $('macroJson').value, false), 'La macro es válida.');
+    $('saveMacro').onclick = async () => {
+      const key = $('macroKey').value.trim().toLowerCase().replace(/ /g, '_');
+      if (await committed(await api.save_macro(key, $('macroJson').value, true), 'Macro guardada.')) { $('macroChoice').value = key; loadMacro(key); }
+    };
+    $('deleteMacro').onclick = async () => {
+      const key = $('macroChoice').value;
+      if (key !== NEW && await ask('Eliminar macro', `¿Eliminar «${key}»?`, 'Eliminar')) committed(await api.delete_macro(key), 'Macro eliminada.');
+    };
+    $('capturePoint').onclick = async () => {
+      await countdown('Coloca el ratón sobre el botón; capturo', 5);
+      calibrated(await api.capture_point());
+    };
+    $('captureImage').onclick = async () => {
+      await countdown('Ratón en la esquina SUPERIOR IZQUIERDA', 4);
+      if (!(await api.capture_corner('first')).ok) return;
+      await countdown('Ahora la esquina INFERIOR DERECHA', 4);
+      calibrated(await api.capture_corner('second'));
+    };
+    $('importImage').onclick = async () => calibrated(await api.import_image());
+    $('clearHistory').onclick = async () => {
+      if (await ask('Borrar historial', 'Se borrará todo el historial.', 'Borrar')) { history = await api.clear_history(); renderHistory(); }
+    };
+    $('replay').onclick = () => window.NovaIntro.play().then(() => setTimeout(() => document.body.classList.remove('reveal'), 1500));
+  }
+
+  // ---- Arranque -------------------------------------------------------------
+  async function start(bridge) {
+    api = bridge;
+    bind();
+    const state = await api.init();
+    history = state.history;
+    $('version').textContent = `v${state.version} · todo se procesa en tu equipo`;
+    applyConfig(state.config);
+    fillSettings();
+    renderHistory();
+    stars();
+    pump(); // los sucesos se reciben también durante la intro
+    addMessage('nova', 'Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.');
+    // Solo manda el interruptor de Nova: muchos Windows tienen las animaciones del sistema apagadas.
+    if (config.interfaz.intro) {
+      const intro = window.NovaIntro.play(window.NovaDemo?.introOptions);
+      document.body.classList.remove('waiting');
+      await intro;
+      setTimeout(() => document.body.classList.remove('reveal'), 1600);
+    }
+    document.body.classList.remove('waiting');
+    $('input').focus();
+  }
+
+  window.nova = { show, showTab };
+  document.body.classList.add('waiting');
+  const ready = () => window.pywebview?.api?.init;
+  if (ready()) start(window.pywebview.api);
+  else {
+    let done = false;
+    window.addEventListener('pywebviewready', () => { if (!done) { done = true; start(window.pywebview.api); } });
+    // Fuera de la aplicación (vista previa en el navegador) se usa el modo demostración.
+    if (window.NovaDemo?.active) { done = true; start(window.NovaDemo.api); }
+  }
+})();
