@@ -1,7 +1,7 @@
 name: windows
 on:
   push:
-    branches: ["arena/1f426e50-jarvis-local"]
+    branches: ["main", "arena/1f426e50-jarvis-local"]
 permissions:
   contents: read
   checks: write

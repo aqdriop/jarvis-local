@@ -9,7 +9,7 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 
 ## Índice
 
-1. [Instalación](#instalación)
+1. [Instalación con el .exe](#instalación-con-el-exe) o [desde el código](#instalación-desde-el-código)
 2. [Ejecutar](#ejecutar)
 3. [Uso](#uso)
 4. [Configuración](#configuración)
@@ -21,7 +21,29 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 10. [Pruebas](#pruebas)
 11. [Solución de problemas](#solución-de-problemas)
 
-## Instalación
+## Instalación con el .exe
+
+No necesita Python: el instalador incluye el programa y el modelo de voz.
+
+1. En GitHub, abre **Actions → windows**, entra en la última ejecución correcta y descarga **NovaAI-Instalar** (un ZIP; dentro está `NovaAI-Instalar.exe`). GitHub borra estas descargas a los 90 días.
+2. Ejecútalo. El `.exe` no está firmado: si aparece «Windows protegió su PC», pulsa **Más información → Ejecutar de todas formas**, solo si lo has descargado de tu repositorio.
+3. Instala Ollama y el modelo ([paso 4](#4-ollama-y-el-modelo-de-lenguaje)) y revisa la voz en español ([paso 5](#5-voz-en-español-para-las-respuestas)). Sin Ollama, las órdenes directas funcionan igual.
+
+Se instala en `%LOCALAPPDATA%\Programs\Nova AI`, sin permisos de administrador. Ahí quedan `config.json`, `datos\` e `imagenes\`; se conservan al actualizar y al desinstalar. Para borrarlos, elimina la carpeta.
+
+El menú Inicio incluye **Nova AI - Diagnóstico**, que comprueba interfaz, modelo de voz, micrófono, voz, volumen e imágenes y guarda `datos\diagnostico.txt`.
+
+Para construirlo tú (en Windows, con las dependencias instaladas e [Inno Setup 6](https://jrsoftware.org/isdl.php)):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe scripts\construir_exe.py
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" instalador\nova.iss
+```
+
+El resultado queda en `dist\NovaAI-Instalar.exe`.
+
+## Instalación desde el código
 
 Requisitos: Windows 11 de 64 bits y **Python 3.11 de 64 bits**. Con 8 GB de RAM el modelo por defecto funciona con holgura. Internet solo hace falta para instalar.
 
@@ -224,9 +246,11 @@ El modelo de lenguaje nunca ejecuta nada. Propone un JSON con una operación de 
 jarvis-local/
 ├── main.py                  Arranque con consola, registro e instancia única
 ├── main.pyw                 Arranque sin consola
+├── instalador/nova.iss      Instalador (Inno Setup)
 ├── config.json              Configuración editable
 ├── requirements.txt         Dependencias con versiones fijadas
 ├── nova/
+│   ├── diagnostico.py       Autocomprobación de la instalación
 │   ├── assistant.py         Coordinación, confirmaciones y ciclo de vida
 │   ├── rules.py             Órdenes directas en español
 │   ├── ai_intents.py        Clasificación con IA y su validación
@@ -239,7 +263,7 @@ jarvis-local/
 │   ├── history.py           Historial persistente
 │   ├── events.py            Cola entre hilos e interfaz
 │   └── ui/                  CustomTkinter: inicio, accesos, ajustes, historial
-├── scripts/descargar_modelo_vosk.py
+├── scripts/                 descargar_modelo_vosk.py y construir_exe.py
 ├── imagenes/                Tus imágenes de referencia
 ├── tests/                   Pruebas unitarias y e2e/
 ├── models/                  Modelo Vosk (lo creas al instalar, fuera de Git)
@@ -263,6 +287,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 
 **Comprobado allí:**
 
+- Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
 - Instalación de `requirements.txt` y 51 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
@@ -295,7 +320,7 @@ Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen
 - `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
 - Nova no escucha mientras habla. Para interrumpirla, pulsa **Escuchar** o **Cancelar**.
 - El control de ratón y teclado no funciona con la sesión bloqueada ni sobre ventanas de administrador (salvo que Nova también lo sea, cosa no recomendada).
-- No hay instalador ni `.exe`; se ejecuta desde el entorno virtual.
+- El instalador no está firmado; Windows SmartScreen o el antivirus pueden avisar. No incluye Ollama.
 
 ## Pruebas
 
