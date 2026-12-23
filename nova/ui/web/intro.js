@@ -218,7 +218,9 @@ void main(){
     const drops = document.getElementById('introDrops');
     const skip = document.getElementById('skip');
     const gl = scene.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
+    const info = (window.__intro = { webgl: !!gl });
     if (!gl) return Promise.resolve();
+    const began = performance.now();
 
     const compile = (type, source) => {
       const shader = gl.createShader(type);
@@ -236,8 +238,10 @@ void main(){
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     } catch (error) {
       console.error('Intro no disponible:', error);
+      info.error = String(error.message || error);
       return Promise.resolve();
     }
+    info.compileMs = Math.round(performance.now() - began);
     gl.useProgram(program);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
