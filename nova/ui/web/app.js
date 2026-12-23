@@ -350,7 +350,7 @@
     }
     const loop = (now) => {
       // 30 fotogramas por segundo y en pausa si no se ve: poco consumo.
-      if (now - last > 33 && !document.hidden && config?.interfaz.animaciones && $('intro').hidden) { last = now; paint(now); }
+      if (now - last > 33 && !document.hidden && config?.interfaz.animaciones && $('intro').hidden && !document.body.classList.contains('lite')) { last = now; paint(now); }
       requestAnimationFrame(loop);
     };
     window.addEventListener('resize', resize);

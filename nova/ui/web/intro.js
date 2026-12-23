@@ -255,11 +255,19 @@ void main(){
     }
 
     const ink = drops.getContext('2d');
+    // Sin tarjeta gráfica (WebGL por software) se dibuja mucho más pequeño y a menos fotogramas,
+    // para no quitarle CPU a la IA ni a la voz. Además la calidad baja sola si el equipo va justo.
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    info.renderer = String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    info.software = /swiftshader|basic render|llvmpipe|software/i.test(info.renderer);
+    if (info.software) document.body.classList.add('lite');
+    let budget = info.software ? 2.2e5 : 1.1e6, slow = 0;
+    const gap = info.software ? 50 : 0;
     let width = 0, height = 0, scale = 1;
     const resize = () => {
       width = window.innerWidth; height = window.innerHeight;
       // El sombreador se calcula a menor resolución en pantallas grandes para ir fluido.
-      scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(1.1e6 / (width * height)));
+      scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(budget / (width * height)));
       scene.width = Math.round(width * scale); scene.height = Math.round(height * scale);
       drops.width = width; drops.height = height;
       gl.viewport(0, 0, scene.width, scene.height);
@@ -298,7 +306,12 @@ void main(){
       window.addEventListener('keydown', onKey, { once: false });
 
       const draw = (now) => {
-        const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.05);
+        if (last !== null && now - last < gap) { frame = requestAnimationFrame(draw); return; }
+        // La intro dura lo mismo en cualquier equipo: si va lento, se saltan fotogramas.
+        const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.25);
+        slow = dt > 0.045 + gap / 1000 ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 8 && budget > 1.2e5) { budget *= 0.55; slow = 0; resize(); }
+        info.frames = (info.frames || 0) + 1;
         last = now;
         if (!window.NovaIntro.paused) time += dt;
         const half = width / height / 2 + 0.05;

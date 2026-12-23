@@ -18,7 +18,7 @@ def diag():
 
     work = Path(tempfile.mkdtemp())
     events = EventBus()
-    assistant = Assistant(ConfigManager(work / "c.json"), events, History(work / "h.jsonl"), start_voice=False)
+    assistant = Assistant(ConfigManager(work / "c.json"), events, History(work / "h.jsonl"))
     window, _ = create(assistant.config, assistant, x=0, y=0, width=1024, height=728)
     out = []
 
