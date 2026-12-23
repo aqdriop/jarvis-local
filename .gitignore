@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Nova AI: datos locales, modelos y capturas de referencia
+datos/
+models/
+config.invalido-*.json
+config.tmp
+imagenes/*
+!imagenes/LEEME.txt

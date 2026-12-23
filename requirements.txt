@@ -1,0 +1,11 @@
+# Python 3.11 de 64 bits (Windows 11)
+customtkinter==5.2.2
+SpeechRecognition==3.14.3
+PyAudio==0.2.14
+vosk==0.3.45
+pyttsx3==2.99
+PyAutoGUI==0.9.54
+PyGetWindow==0.0.9
+Pillow==11.3.0
+opencv-python-headless==4.12.0.88
+pycaw==20251023

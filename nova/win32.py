@@ -1,0 +1,239 @@
+"""Envoltorios de la API de Windows con ``ctypes``. En otros sistemas no hacen nada."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+import time
+from dataclasses import dataclass
+
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    dwmapi = ctypes.WinDLL("dwmapi")
+
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                    ctypes.POINTER(wintypes.DWORD)]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsWindow.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.WindowFromPoint.restype = wintypes.HWND
+    user32.WindowFromPoint.argtypes = [wintypes.POINT]
+
+    class _KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+    class _MOUSEINPUT(ctypes.Structure):
+        _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+    class _INPUTUNION(ctypes.Union):
+        _fields_ = [("ki", _KEYBDINPUT), ("mi", _MOUSEINPUT)]
+
+    class _INPUT(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("union", _INPUTUNION)]
+
+
+@dataclass(frozen=True)
+class Window:
+    handle: int
+    title: str
+    process: str
+    pid: int
+
+
+_SYSTEM_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow"}
+
+
+def set_dpi_awareness() -> None:
+    """Coordenadas y capturas en píxeles reales, también con escalado de pantalla."""
+    if IS_WINDOWS:
+        try:
+            ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)
+        except OSError:
+            user32.SetProcessDPIAware()
+
+
+def window_pid(handle: int) -> int:
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+    return pid.value
+
+
+def process_name(pid: int) -> str:
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    try:
+        buffer = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(len(buffer))
+        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+            return os.path.basename(buffer.value)
+        return ""
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def list_windows() -> list[Window]:
+    """Ventanas de usuario visibles en orden de apilamiento (la superior primero)."""
+    if not IS_WINDOWS:
+        return []
+    import pygetwindow
+
+    windows = []
+    for item in pygetwindow.getAllWindows():
+        handle, title = item._hWnd, item.title
+        if not title.strip():
+            continue
+        class_name = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(handle, class_name, 256)
+        cloaked = ctypes.c_int(0)
+        dwmapi.DwmGetWindowAttribute(wintypes.HWND(handle), 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked))
+        if class_name.value in _SYSTEM_CLASSES or cloaked.value:
+            continue
+        pid = window_pid(handle)
+        windows.append(Window(handle, title, process_name(pid), pid))
+    return windows
+
+
+def foreground_window() -> int:
+    return (user32.GetForegroundWindow() or 0) if IS_WINDOWS else 0
+
+
+def activate_window(handle: int) -> bool:
+    """Trae la ventana al frente y comprueba que realmente tiene el foco."""
+    if not IS_WINDOWS or not user32.IsWindow(handle):
+        return False
+    if user32.IsIconic(handle):
+        user32.ShowWindow(handle, 9)  # SW_RESTORE
+    for attempt in range(5):
+        if foreground_window() == handle:
+            return True
+        if attempt:  # Windows solo cede el foco tras una pulsación: ALT es inocua
+            user32.keybd_event(0x12, 0, 0, 0)
+            user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(handle)
+        time.sleep(0.15)
+    return foreground_window() == handle
+
+
+def request_close(handle: int) -> bool:
+    """Equivale a pulsar la X: la aplicación puede pedir que guardes."""
+    return bool(IS_WINDOWS and user32.PostMessageW(handle, 0x0010, 0, 0))
+
+
+def window_exists(handle: int) -> bool:
+    return bool(IS_WINDOWS and user32.IsWindow(handle) and user32.IsWindowVisible(handle))
+
+
+def point_belongs_to_us(x: int, y: int) -> bool:
+    if not IS_WINDOWS:
+        return False
+    handle = user32.WindowFromPoint(wintypes.POINT(x, y))
+    return bool(handle) and window_pid(handle) == os.getpid()
+
+
+def type_character(char: str) -> None:
+    """Escribe cualquier carácter Unicode (tildes, ñ, ¿, ¡) con ``SendInput``."""
+    if not IS_WINDOWS:
+        raise OSError("La escritura de texto requiere Windows.")
+    if char in "\n\t":
+        virtual_key = 0x0D if char == "\n" else 0x09
+        events = [(virtual_key, 0, 0), (virtual_key, 0, 2)]
+    else:
+        data = char.encode("utf-16-le")
+        units = [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data), 2)]
+        events = [(0, unit, flag) for unit in units for flag in (4, 6)]
+    inputs = (_INPUT * len(events))()
+    for slot, (virtual_key, scan, flags) in zip(inputs, events):
+        slot.type = 1
+        slot.union.ki = _KEYBDINPUT(virtual_key, scan, flags, 0, 0)
+    if user32.SendInput(len(inputs), inputs, ctypes.sizeof(_INPUT)) != len(inputs):
+        raise OSError("Windows bloqueó la escritura (¿la ventana se ejecuta como administrador?).")
+
+
+def lock_workstation() -> None:
+    if not IS_WINDOWS or not user32.LockWorkStation():
+        raise OSError("No se pudo bloquear el equipo.")
+
+
+def press_media_key(virtual_key: int) -> None:
+    if not IS_WINDOWS:
+        raise OSError("El control de volumen requiere Windows.")
+    user32.keybd_event(virtual_key, 0, 0, 0)
+    user32.keybd_event(virtual_key, 0, 2, 0)
+
+
+def create_kill_job(process) -> int | None:
+    """Objeto de trabajo que termina el árbol completo, incluso si Nova falla."""
+    handle = getattr(process, "_handle", None)
+    if not IS_WINDOWS or handle is None:
+        return None
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("Basic", Basic), ("IoInfo", ctypes.c_uint64 * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    info = Extended()
+    info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if (kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
+            and kernel32.AssignProcessToJobObject(job, int(handle))):
+        return job
+    kernel32.CloseHandle(job)
+    return None
+
+
+def terminate_job(job: int) -> None:
+    kernel32.TerminateJobObject(job, 0)
+    kernel32.CloseHandle(job)
+
+
+_instance_mutex = None
+
+
+def claim_single_instance() -> bool:
+    global _instance_mutex
+    if not IS_WINDOWS:
+        return True
+    _instance_mutex = kernel32.CreateMutexW(None, False, "Local\\NovaAI-instancia")
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
+def message_box(text: str, title: str = "Nova AI") -> None:
+    if IS_WINDOWS:
+        user32.MessageBoxW(None, text, title, 0x10)
+    else:
+        print(f"{title}: {text}", file=sys.stderr)
