@@ -28,7 +28,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "microfono": "",
         "ruta_modelo_vosk": "models/vosk-model-small-es-0.42",
         "palabra_clave": "nova",
-        "variantes_palabra_clave": ["noba", "no va"],
+        "variantes_palabra_clave": ["noba", "no va", "no da", "no van", "no vas"],
         "escucha_continua": False,
         "respuesta_hablada": True,
         "voz_tts": "",
@@ -58,7 +58,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "bloc_de_notas": {
             "nombre": "Bloc de notas",
-            "alias": ["bloc de notas", "notepad", "editor de texto"],
+            "alias": ["bloc de notas", "block de notas", "notepad", "editor de texto"],
             "rutas": ["notepad.exe"],
             "proceso": "Notepad.exe",
         },

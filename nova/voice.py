@@ -122,7 +122,7 @@ def has_output_device() -> bool:
 
 
 _IMPERATIVES = re.compile(
-    r"(?:abre|abreme|cierra|sube|baja|pon|ponme|silencia|activa|quita|toma|haz|saca|captura|bloquea|"
+    r"(?:abre|abreme|cierra|sube|baja|pon|pone|ponme|silencia|activa|quita|toma|haz|saca|captura|bloquea|"
     r"ejecuta|ejecutada|lanza|inicia|busca|cancela|que hora|que dia|ayuda)\b"
 )
 

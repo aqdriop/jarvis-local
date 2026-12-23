@@ -142,7 +142,7 @@ class RuleEngine:
                 r"(?:captura(?: de (?:la )?pantalla)?|pantallazo|foto de (?:la )?pantalla)"
                 r"|captura(?:r)? (?:la )?pantalla"):
             return Intent("screenshot")
-        if full(r"(?:bloquea|bloquear)(?: el| la| mi)? (?:equipo|pantalla|ordenador|pc|computadora|sesion)"):
+        if full(r"(?:bloquea|bloquear)(?: el| al| la| mi)? (?:equipo|pantalla|ordenador|pc|computadora|sesion)"):
             return Intent("lock")
         if full(r"(?:apaga|reinicia|formatea|apagar|reiniciar)(?: el| mi)? (?:equipo|ordenador|pc|computadora)"
                 r"|cierra (?:la )?sesion"):
@@ -187,7 +187,7 @@ class RuleEngine:
                 if number is None:
                     return None
                 return Intent(action, value=min(number, 100))
-        setter = r"(?:(?:pon|ponme|poner|ajusta|sube|subir|baja|bajar) )?"
+        setter = r"(?:(?:pon|pone|ponme|poner|ajusta|sube|subir|baja|bajar) )?"
         match = re.fullmatch(rf"{setter}{noun} (?:al|a|en) (?P<n>.+)", command)
         if match:
             text = match["n"]

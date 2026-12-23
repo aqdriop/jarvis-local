@@ -132,7 +132,8 @@ def lifecycle():
     time.sleep(3)
     assert alive and not client.is_alive(), (alive, client.is_alive())
     text = log.read_text("utf-8") if log.exists() else ""
-    return f"pythonw abrió la ventana, inició Ollama y al cerrar lo detuvo; 2.ª instancia avisada={bool(box)}; log={text!r}"
+    return ("pythonw abrió la ventana, inició Ollama y al cerrar lo detuvo; "
+            f"2.ª instancia avisada={bool(box)}; log={text!r}")
 
 
 check("interfaz", ui)

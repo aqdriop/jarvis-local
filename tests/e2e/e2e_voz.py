@@ -58,7 +58,7 @@ def pcm(path):
 
 
 rules = RuleEngine(config.snapshot())
-WORDS = ["nova", "noba", "no va"]
+WORDS = [config.section("voz")["palabra_clave"], *config.section("voz")["variantes_palabra_clave"]]
 piper_voices = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "es_MX-claude-high"]
 for extra in piper_voices[1:]:
     subprocess.run([sys.executable, "-m", "piper.download_voices", extra, "--data-dir", str(voice_dir)], check=True)

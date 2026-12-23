@@ -12,7 +12,10 @@
     "palabra_clave": "nova",
     "variantes_palabra_clave": [
       "noba",
-      "no va"
+      "no va",
+      "no da",
+      "no van",
+      "no vas"
     ],
     "escucha_continua": false,
     "respuesta_hablada": true,
@@ -59,6 +62,7 @@
       "nombre": "Bloc de notas",
       "alias": [
         "bloc de notas",
+        "block de notas",
         "notepad",
         "editor de texto"
       ],

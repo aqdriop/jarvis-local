@@ -44,6 +44,9 @@ def macro_type():
     runner.run(macro({"accion": "abrir_app", "app": "diana"}, WAIT, {"accion": "esperar", "segundos": 1},
                      {"accion": "escribir", "texto": TEXT}, {"accion": "esperar", "segundos": 1},
                      {"accion": "captura"}), threading.Event())
+    deadline = time.monotonic() + 15
+    while state()["texto"] != TEXT and time.monotonic() < deadline:
+        time.sleep(0.5)
     got = state()
     assert got["texto"] == TEXT, f"{got['texto']!r} teclas={''.join(got['teclas'])!r} progreso={progress[-4:]}"
     return repr(state()["texto"])

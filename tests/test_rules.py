@@ -38,6 +38,8 @@ class RuleEngineTests(unittest.TestCase):
         self.check("silencia", "mute")
         self.check("quita el silencio", "unmute")
         self.check("activa el sonido", "unmute")
+        self.check("pone el volumen al cuarenta", "volume_set", value=40)
+        self.check("bloquea al equipo", "lock")
         self.check("pon el volumen al doscientos", "clarify")
 
     def test_system_commands(self):

@@ -26,7 +26,7 @@ OLLAMA_LOOK = {
 VOICE_LOOK = {
     "inactivo": ("Micrófono: inactivo", MUTED),
     "escuchando": ("● Escuchando", RED),
-    "esperando": ("● Escuchando «Nova»", AMBER),
+    "esperando": ("● Escuchando «{palabra}»", AMBER),
     "procesando": ("Micrófono: procesando…", ACCENT),
     "error": ("Micrófono: error", RED),
 }
@@ -130,6 +130,7 @@ class NovaApp(ctk.CTk):
             self.pages["Inicio / Asistente"].add_log("aviso", detail)
             return
         text, color = VOICE_LOOK.get(state, (state, MUTED))
+        text = text.format(palabra=self.config_manager.section("voz")["palabra_clave"].capitalize())
         self.voice_label.configure(text=text, text_color=color)
         self.pages["Inicio / Asistente"].set_voice(state, text, color)
         if state == "error" and detail:
