@@ -5,7 +5,7 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 - Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
 - Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
 - Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
-- Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
+- La IA decide los pasos con herramientas. Abrir, buscar, volumen, capturas y macros funcionan también sin IA, con reglas fijas.
 - Preguntas abiertas con un modelo local de Ollama (`qwen2.5:3b` por defecto).
 - Macros declarativas, accesos rápidos, configuración editable e historial.
 

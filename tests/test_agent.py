@@ -211,7 +211,7 @@ class AgentTests(Folders):
     def test_renaming_the_folder_is_not_renaming_the_file_inside(self):
         self.do("write", "cocina/ejecutador.py", "", "x = 1")
         self.fake.replies = [[("mover", {"origen": "cocina/ejecutador.py", "destino": "Agua"})],
-                             [("mover", {"origen": "cocina", "destino": "Agua"})], "Hecho."]
+                             "Hecho."]
         self.say("edita la carpeta en mi escritorio llamada cocina y adentro haya un script de py llamado "
                  "ejecutador,y ponle el nombre de Agua")
         self.assertEqual((self.desk / "Agua" / "ejecutador.py").read_text(), "x = 1")
@@ -221,6 +221,18 @@ class AgentTests(Folders):
         self.fake.replies = [[("mover", {"origen": "cocina/a.py", "destino": "b.py"})], "Hecho."]
         self.say("cambia el nombre del archivo a de la carpeta cocina por b")
         self.assertTrue((self.desk / "cocina" / "b.py").is_file())
+
+    def test_a_stuck_model_is_retried_without_history_and_never_claims_success(self):
+        self.fake.replies = ["Hola."]
+        self.say("hola, qué tal estás hoy")
+        self.fake.replies = ["", "", [("crear_carpeta", {"ruta": "Uno"})], "Hecho."]
+        self.say("crea la carpeta Uno en mi escritorio ahora")
+        self.assertTrue((self.desk / "Uno").is_dir())
+        self.assertNotIn("qué tal", str(self.chats()[-1]["messages"]))
+        self.fake.replies = [[("ver_carpeta", {"ruta": "Escritorio"})], "", "", ""]
+        entry = self.say("ordena las fotos de mi escritorio en una carpeta")
+        self.assertEqual(entry["estado"], "error")
+        self.assertIn("No he conseguido", entry["resultado"])
 
     def test_reminders_and_routines(self):
         self.fake.replies = [[("crear_recordatorio", {"texto": "sacar la pizza", "minutos": 20})], "Vale."]

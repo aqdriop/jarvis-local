@@ -79,6 +79,11 @@ def run(config: ConfigManager | None = None) -> None:
             except Exception:
                 logging.exception("Error al cerrar")
 
+    def quiet() -> None:
+        # Al cerrar, una respuesta pendiente a la página falla porque ya no existe: no es un error.
+        logging.getLogger("pywebview").disabled = True
+
+    window.events.closing += quiet
     window.events.closed += shutdown
     try:
         webview.start(gui="edgechromium", private_mode=True)

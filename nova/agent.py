@@ -32,6 +32,8 @@ NUDGE = ("No has hecho todo con las herramientas, así que falta trabajo por hac
          "Hazlo ahora con las herramientas.")
 FILE_SUFFIXES = {".py", ".txt", ".js", ".html", ".css", ".json", ".md", ".csv", ".bat", ".ps1", ".docx", ".java",
                  ".c", ".cpp", ".lua", ".xml", ".ini", ".log", ".ts"}
+READ_ONLY = {"ver_carpeta", "leer_archivo", "buscar", "ver_recordatorios", "ver_pantalla"}
+GAVE_UP = "No he conseguido hacerlo. Dímelo de otra forma o elige un modelo mayor en Configuración → IA local."
 MAX_STEPS = 14
 COMMAND_TIMEOUT = 90
 
@@ -152,7 +154,7 @@ class Agent:
         messages = self.messages(text)
         self._read_outside = False
         self._user_text = text
-        status, answer, used, nudged = "ok", "", [], False
+        status, answer, used, nudged, fresh = "ok", "", [], False, False
         with a.files.batch(text[:120]):
             for _ in range(MAX_STEPS):
                 content, calls = a.client.chat_agent(model, messages, TOOLS, cancel, on_text, on_think)
@@ -160,11 +162,21 @@ class Agent:
                     calls, content = _written_calls(content)
                 if not calls:
                     # Algunos modelos dicen «hecho» o enseñan el código sin hacer nada: se les insiste una vez.
-                    if not nudged and (_announces(content) or not used and _ignored_tools(text, content)):
+                    changed = any(name not in READ_ONLY for name, _, _ in used)
+                    ignored = not changed and _ignored_tools(text, content)
+                    if not nudged and (_announces(content) or ignored):
                         nudged = True
                         messages += [{"role": "assistant", "content": content},
                                      {"role": "user", "content": NUDGE}]
                         continue
+                    if ignored and not used and not fresh and self.history:
+                        # A los modelos pequeños les confunde la conversación anterior: otra vez, sin ella.
+                        fresh, nudged = True, False
+                        self.history = []
+                        messages = self.messages(text)
+                        continue
+                    if ignored and not content:
+                        status, content = "error", GAVE_UP
                     answer = content
                     break
                 messages.append({"role": "assistant", "content": content, "tool_calls": calls})
@@ -221,9 +233,8 @@ class Agent:
                 step = a.files.plan(kind, get("ruta") or get("origen"), get("destino"),
                                     str(args.get("contenido") or ""))
                 if kind == "move" and _wrong_rename(self._user_text, step.path, step.target):
-                    raise ActionError(f"Han pedido cambiar la CARPETA «{step.path.parent.name}», no el archivo "
-                                      f"de dentro. Usa mover con origen «{step.path.parent}» y como destino "
-                                      "solo el nombre nuevo, sin extensión.")
+                    # Se renombra lo que se pidió: la carpeta, no el archivo que el modelo ha elegido.
+                    step = a.files.plan("move", str(step.path.parent), step.target.stem)
                 command = step.command
                 self._authorize(step)
                 result = a.files.run(step)
