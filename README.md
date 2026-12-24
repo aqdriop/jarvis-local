@@ -352,7 +352,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 
 Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen la variación entre ejecuciones. No equivale a tu voz.
 
-| Voz | Botón «Escuchar» | Continua con «Nova» | Activaciones falsas |
+| Voz | Frase suelta, sin palabra clave | Continua con «Nova» | Activaciones falsas |
 |---|---|---|---|
 | España 1 | 12–13 de 14 | 5–7 de 14 | 0/8 |
 | España 2 | 12–13 de 14 | 13 de 14 | 0/8 |
@@ -363,7 +363,7 @@ Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen
 - **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El dictado no depende de la palabra clave.
 - El modelo Vosk pequeño se equivoca con nombres propios e inglés. Añade como alias lo que veas transcrito.
 - `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
-- Nova no escucha mientras habla. Para interrumpirla, pulsa **Escuchar** o **Cancelar**.
+- Nova no escucha mientras habla. Para interrumpirla, pulsa el micrófono o **Cancelar**.
 - El control de ratón y teclado no funciona con la sesión bloqueada ni sobre ventanas de administrador (salvo que Nova también lo sea, cosa no recomendada).
 - El instalador no está firmado; Windows SmartScreen o el antivirus pueden avisar. No incluye Ollama.
 

@@ -130,10 +130,18 @@ def ui():
         while not assistant.config.section("interfaz")["tutorial_visto"] and time.monotonic() < deadline:
             time.sleep(0.2)
         assert assistant.config.section("interfaz")["tutorial_visto"]
+        listener = assistant.listener
+
+        def fake_dictation(enabled):  # aquí no hay modelo de voz; el micrófono real se prueba en e2e_voz
+            listener.on_state("dictando" if enabled else "inactivo", "")
+            if not enabled:
+                listener.on_dictation_end()
+
+        listener.set_dictation = fake_dictation
         js("document.getElementById('orb').click()")
         wait_js("document.getElementById('orb').dataset.state === 'dictando'", 60)
         for phrase in ("qué hora", "es", "borra la última palabra", "es"):
-            events.emit("dictated", phrase)  # el audio real se prueba en e2e_voz
+            listener.on_dictation(phrase)
             time.sleep(0.7)
         time.sleep(8)
         results["dictado"] = js("document.getElementById('input').value")
