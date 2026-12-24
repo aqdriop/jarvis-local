@@ -76,6 +76,8 @@ class OllamaClient:
                 detail = ""
             raise OllamaError(detail or f"Ollama respondió con el error {exc.code}.") from exc
         except (urllib.error.URLError, OSError) as exc:
+            if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError):
+                raise OllamaError("Ollama ha tardado demasiado en responder.") from exc
             raise OllamaError("No se puede conectar con Ollama.") from exc
 
     def is_alive(self, timeout: float = 1.5) -> bool:
@@ -148,7 +150,8 @@ class OllamaClient:
             payload["format"] = schema
         parts: list[str] = []
         done = False
-        for item in self._stream("/api/chat", payload, cancel, timeout=180):
+        # Sin gráfica, cargar el modelo de visión y leer una imagen puede pasar de tres minutos.
+        for item in self._stream("/api/chat", payload, cancel, timeout=600):
             piece = item.get("message", {}).get("content", "")
             if piece:
                 parts.append(piece)

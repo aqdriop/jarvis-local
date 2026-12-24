@@ -151,7 +151,11 @@ class FileManager:
         text = os.path.expanduser(os.path.expandvars(text))
         if sys.platform != "win32":
             text = text.replace("\\", "/")
-        if re.match(r"^(?:[a-zA-Z]:|/|\\)", text):
+        # «/Escritorio/x» de un modelo es el Escritorio del usuario, no una carpeta en la raíz del disco.
+        first = next((p for p in re.split(r"[\\/]+", text) if p), "")
+        rooted_alias = text.startswith(("/", "\\")) and not text.startswith(("//", "\\\\")) \
+            and plain(first) in ALIASES
+        if not rooted_alias and re.match(r"^(?:[a-zA-Z]:|/|\\)", text):
             return Path(text)
         parts = [p for p in re.split(r"[\\/]+", text) if p not in ("", ".")]
         if not parts:

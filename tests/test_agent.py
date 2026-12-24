@@ -44,6 +44,8 @@ class ManagerTests(Folders):
         self.assertEqual(resolve("Desktop/x"), self.desk / "x")
         self.assertEqual(resolve("cocina"), self.desk / "cocina")
         self.assertEqual(resolve("Documentos"), self.known["documentos"])
+        self.assertEqual(resolve("/Escritorio/cocina"), self.desk / "cocina")
+        self.assertEqual(resolve("\\Documentos\\a.txt"), self.known["documentos"] / "a.txt")
 
     def test_create_rename_delete_and_undo_in_one_go(self):
         with self.manager.batch("todo"):
