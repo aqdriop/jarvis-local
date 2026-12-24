@@ -7,6 +7,24 @@ window.NovaDemo = (() => {
   if (!active) return { active: false };
   const events = [];
   const emit = (name, ...data) => events.push({ name, data });
+  // Recorrido de ejemplo para ver el taller sin IA.
+  function simulateAgent(text) {
+    const code = 'def main():\n    print("Hola desde la cocina")\n\n\nif __name__ == "__main__":\n    main()\n';
+    const steps = [
+      { tool: 'crear_carpeta', path: 'Escritorio/cocina', label: 'crear_carpeta', content: '', cmd: "New-Item -ItemType Directory -Force -Path 'C:\\Users\\tu\\Desktop\\cocina'" },
+      { tool: 'escribir_archivo', path: 'Escritorio/cocina/ejecutador.py', label: 'escribir_archivo', content: code, cmd: "Set-Content -Path 'C:\\Users\\tu\\Desktop\\cocina\\ejecutador.py' -Value @'...'@" },
+    ];
+    emit('message', 'usuario', text);
+    emit('busy', true);
+    emit('agent_start', text, 'demostración');
+    ['Piden una carpeta «cocina» ', 'con un script «ejecutador.py» dentro. ', 'Primero la carpeta y luego el archivo.'].forEach((piece, i) => later(400 + i * 600, () => emit('think', piece)));
+    steps.forEach((step, i) => {
+      later(2400 + i * 2600, () => emit('step', step));
+      later(4400 + i * 2600, () => { emit('terminal', step.cmd, 'Vista previa: aquí no se crea nada.', 'ok'); emit('step_end', { ...step, ok: true, result: '' }); });
+    });
+    later(7800, () => { emit('message', 'nova', 'Esto es una demostración: en la aplicación crearía la carpeta cocina con el script ejecutador.py.'); emit('agent_end'); emit('busy', false); });
+  }
+
   const config = {
     archivos: { permiso_protegidas: 'preguntar' },
     interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
@@ -41,7 +59,7 @@ window.NovaDemo = (() => {
       return { version: 'demo', config: structuredClone(config), history };
     },
     poll: () => new Promise((done) => setTimeout(() => done(events.splice(0)), 60)),
-    submit: async (text) => { if (/carpeta/.test(text)) emit('terminal', "New-Item -ItemType Directory -Force -Path 'C:\\Users\\tú\\Documents\\Viajes'", 'Vista previa: aquí no se crea nada.', 'ok'); answer(text); },
+    submit: async (text) => { if (/carpeta|script/i.test(text)) simulateAgent(text); else answer(text); },
     start_dictation: async () => {
       emit('voice', 'dictando', 'Dictando…', '');
       ['hola', 'amigo', 'que tal', 'estás'].forEach((word, i) => later(700 + i * 900, () => emit('dictated', word)));

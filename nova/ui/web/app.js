@@ -12,7 +12,7 @@
   const split = (text, sep) => text.split(sep).map((s) => s.trim()).filter(Boolean);
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-  let api = null, config = null, history = [], streamBubble = null, typing = null;
+  let api = null, config = null, history = [], streamBubble = null, typing = null, terminalBlock = null;
   let dictating = false, sending = false, selectedWord = null, dictationQueue = Promise.resolve();
   let microphones = [], voices = [], historyFilter = 'all';
   const confirms = [];
@@ -61,21 +61,45 @@
   // ---- Chat -----------------------------------------------------------------
   const stamp = () => new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   function scrollChat() { $('chat').scrollTop = $('chat').scrollHeight; }
-  function addMessage(role, text) {
-    const body = el('span', { textContent: text });
-    const bubble = el('div', { className: 'msg ' + role }, body, el('time', { textContent: stamp() }));
-    $('chat').append(bubble);
+  // Toda burbuja de Nova lleva su foto: al tocarla se abre el taller.
+  function avatar() {
+    const button = el('button', { type: 'button', className: 'avatar', title: 'Ver cómo trabajo', onclick: () => window.NovaWorkspace.open() });
+    button.innerHTML = '<svg><use href="#logo"/></svg>';
+    return button;
+  }
+  function append(node) {
+    $('chat').append(node);
     while ($('chat').children.length > 200) $('chat').firstChild.remove();
     if (typing) $('chat').append(typing);
     scrollChat();
+  }
+  function addMessage(role, text) {
+    const body = el('span', { textContent: text });
+    const bubble = el('div', { className: 'msg ' + role }, body, el('time', { textContent: stamp() }));
+    if (role === 'nova') bubble.prepend(avatar());
+    terminalBlock = null;
+    append(bubble);
     return body;
   }
   function setBusy(busy) {
     if (busy && !typing) {
-      typing = el('div', { className: 'msg nova' }, el('span', { className: 'typing' }, el('i'), el('i'), el('i')));
+      typing = el('div', { className: 'msg nova thinking', onclick: () => window.NovaWorkspace.open() }, avatar(),
+        el('span', { className: 'typing' }, el('i'), el('i'), el('i')), el('small', { textContent: 'Pensando… tócame para verlo' }));
       $('chat').append(typing);
       scrollChat();
     } else if (!busy && typing) { typing.remove(); typing = null; }
+  }
+  // La terminal sale en el propio chat mientras Nova hace cosas.
+  function addTerminal(command, output, status) {
+    window.NovaWorkspace.terminal(command, output, status);
+    if (!terminalBlock || !terminalBlock.isConnected) {
+      terminalBlock = el('div', { className: 'term console' }, el('div', { className: 'term-bar' }, el('i'), el('i'), el('i'), el('b', { textContent: 'Terminal' })));
+      append(terminalBlock);
+    }
+    const short = (text) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
+    terminalBlock.append(el('div', { className: `line ${status}` },
+      el('code', {}, el('b', { textContent: 'PS> ' }), short(command)), el('pre', { textContent: short(output) })));
+    scrollChat();
   }
   function addLog(level, text) {
     $('log').prepend(el('li', { className: level, textContent: `${stamp()} · ${text}` }));
@@ -174,15 +198,6 @@
     if (!(await committed(result, `Modelo elegido: ${model}`))) return;
     const installed = [...$('models').options].map((o) => o.value);
     if (!installed.includes(model)) downloadModel(model, ' Si ya lo tienes, cancela.');
-  }
-
-  // ---- Terminal -----------------------------------------------------------------
-  function addTerminal(command, output, status) {
-    const box = $('console');
-    box.append(el('div', { className: `line ${status}` },
-      el('code', {}, el('b', { textContent: 'PS> ' }), command), el('pre', { textContent: output })));
-    while (box.children.length > 200) box.firstChild.remove();
-    box.scrollTop = box.scrollHeight;
   }
 
   // ---- Actualizaciones ---------------------------------------------------------
@@ -299,7 +314,6 @@
     };
     for (const [id, value] of Object.entries(values)) $(id).value = value;
     $('confirmClose').checked = sistema.confirmar_cierre;
-    $('confirmAi').checked = ollama.confirmar_acciones_ia;
     $('introSwitch').checked = interfaz.intro;
     $('animSwitch').checked = interfaz.animaciones;
     $('protectedMode').value = config.archivos.permiso_protegidas;
@@ -387,7 +401,7 @@
       sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked },
       ollama: {
         modelo: $('model').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
-        tiempo_inicio_s: Number($('ollamaTimeout').value), confirmar_acciones_ia: $('confirmAi').checked,
+        tiempo_inicio_s: Number($('ollamaTimeout').value),
       },
       interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked },
       webs, accesos_rapidos: shortcuts,
@@ -408,7 +422,12 @@
   // ---- Sucesos que llegan de Python ----------------------------------------
   const handlers = {
     message: (role, text) => addMessage(role, text),
-    stream_start: () => { setBusy(false); streamBubble = addMessage('nova', ''); },
+    stream_start: () => { streamBubble = addMessage('nova', ''); },
+    agent_start: (task, model) => window.NovaWorkspace.start(task, model),
+    think: (piece) => window.NovaWorkspace.think(piece),
+    step: (info) => window.NovaWorkspace.step(info),
+    step_end: (info) => window.NovaWorkspace.stepEnd(info),
+    agent_end: () => window.NovaWorkspace.end(),
     stream: (piece) => { if (streamBubble) { streamBubble.textContent += piece; scrollChat(); } },
     stream_end: () => { streamBubble = null; },
     busy: (busy) => setBusy(busy),
@@ -557,8 +576,11 @@
       return b;
     }));
     $('undo').onclick = () => api.undo();
-    $('clearTerminal').onclick = () => $('console').replaceChildren();
-    $('terminalForm').onsubmit = (e) => { e.preventDefault(); send($('terminalInput').value); $('terminalInput').value = ''; };
+    $('openWorkspace').onclick = () => window.NovaWorkspace.open();
+    $('wsAvatar').onclick = () => window.NovaWorkspace.close();
+    $('wsClose').onclick = () => window.NovaWorkspace.close();
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('modal').hidden) window.NovaWorkspace.close(); });
+    $('wsForm').onsubmit = (e) => { e.preventDefault(); send($('wsInput').value); $('wsInput').value = ''; };
     $('orb').onclick = () => (dictating ? finishDictation() : startDictation());
     $('cancel').onclick = () => { if (dictating) discardDictation(); api.cancel(); };
     for (const [id, key] of [['wakeSwitch', 'escucha_continua'], ['speechSwitch', 'respuesta_hablada']]) {

@@ -12,7 +12,7 @@ window.NovaTour = (() => {
     { view: 'quick', target: '#record', title: 'Graba macros', text: 'Pulsa, haz los pasos con ratón y teclado y termina con Ctrl + Mayús + F9. Luego los repito por ti.' },
     { view: 'settings', tab: 'ia', target: '#modelPresets', title: 'Elige mi cerebro', text: 'Un modelo mayor responde mejor y ocupa más memoria. Todo funciona en tu equipo.' },
     { view: 'settings', tab: 'voz', target: '#tabs', title: 'A tu gusto', text: 'Micrófono, voz, aplicaciones, webs, macros y apariencia.' },
-    { view: 'terminal', target: '#console', title: 'Archivos y terminal', text: 'Pídeme «crea una carpeta Viajes en documentos» y aquí verás el comando. Borrar pide permiso y «deshaz» lo recupera.' },
+    { view: 'home', target: '#openWorkspace', title: 'Mi taller', text: 'Toca mi logo (también mientras pienso) y verás mi razonamiento, las carpetas y archivos según los creo y la terminal.' },
     { view: 'history', target: '#history', title: 'Historial', text: 'Lo que has pedido y qué pasó. Consultarlo nunca repite nada.' },
     { view: 'updates', target: '#updates', title: 'Actualizaciones', text: 'Aquí verás cada novedad y cada parche explicados.' },
     { view: 'home', title: '¡Todo listo! 🚀', text: 'Di, escribe o graba. Yo me encargo.', last: true },
@@ -26,7 +26,41 @@ window.NovaTour = (() => {
     const root = $('tour'), sky = $('tourSky'), spot = $('tourSpot'), card = $('tourCard');
     const ink = sky.getContext('2d');
     const lite = document.body.classList.contains('lite');
-    let index = 0, frame = 0, last = 0, sparks = [], stars = [], waves = [];
+    let index = 0, frame = 0, last = 0, sparks = [], stars = [], waves = [], meteors = [];
+    let focus = null, flash = 0;
+    const guide = { x: window.innerWidth / 2, y: window.innerHeight + 60, tx: window.innerWidth / 2, ty: window.innerHeight / 2 };
+
+    // Rayo quebrado y tembloroso entre dos puntos.
+    function bolt(x1, y1, x2, y2, color, width) {
+      const steps = 14, length = Math.hypot(x2 - x1, y2 - y1) || 1;
+      ink.beginPath(); ink.moveTo(x1, y1);
+      for (let i = 1; i < steps; i++) {
+        const shake = (Math.random() - 0.5) * Math.min(36, length / 6) * Math.sin((i / steps) * Math.PI);
+        ink.lineTo(x1 + (x2 - x1) * (i / steps) - ((y2 - y1) / length) * shake, y1 + (y2 - y1) * (i / steps) + ((x2 - x1) / length) * shake);
+      }
+      ink.lineTo(x2, y2);
+      ink.strokeStyle = color; ink.lineWidth = width * 3; ink.globalAlpha = 0.25; ink.stroke();
+      ink.strokeStyle = '#fff'; ink.lineWidth = width * 0.7; ink.globalAlpha = 0.9; ink.stroke();
+    }
+    // Nova en forma de chispa: vuela hasta lo que está explicando y deja estela.
+    function drawGuide(dt, t) {
+      const px = guide.x, py = guide.y;
+      const pull = 1 - Math.pow(0.02, dt);
+      guide.x += (guide.tx + Math.cos(t * 2.3) * 14 - guide.x) * pull;
+      guide.y += (guide.ty + Math.sin(t * 3.1) * 10 - guide.y) * pull;
+      if (!lite && Math.hypot(guide.x - px, guide.y - py) > 1.5) {
+        for (let i = 0; i < 3; i++) sparks.push({ x: guide.x, y: guide.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.5, color: COLORS[Math.floor(Math.random() * 3)] });
+      }
+      const glow = ink.createRadialGradient(guide.x, guide.y, 0, guide.x, guide.y, 34);
+      glow.addColorStop(0, '#fff'); glow.addColorStop(0.25, '#22e4ff'); glow.addColorStop(0.6, 'rgba(139, 92, 246, .5)'); glow.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      ink.globalAlpha = 1; ink.fillStyle = glow;
+      ink.beginPath(); ink.arc(guide.x, guide.y, 34, 0, Math.PI * 2); ink.fill();
+      for (let i = 0; i < 3; i++) {
+        const a = t * (2 + i) + i * 2.1;
+        ink.fillStyle = COLORS[i]; ink.beginPath();
+        ink.arc(guide.x + Math.cos(a) * (22 + i * 5), guide.y + Math.sin(a) * (12 + i * 4), 2.6, 0, Math.PI * 2); ink.fill();
+      }
+    }
 
     const resize = () => {
       sky.width = window.innerWidth; sky.height = window.innerHeight;
@@ -60,6 +94,28 @@ window.NovaTour = (() => {
         ink.lineTo(w, h); ink.lineTo(0, h); ink.closePath();
         ink.fillStyle = COLORS[k]; ink.globalAlpha = 0.07; ink.fill();
       }
+      // Estrellas fugaces.
+      if (!lite && Math.random() < dt * 1.6) meteors.push({ x: Math.random() * w, y: -10, vx: -(220 + Math.random() * 260), vy: 260 + Math.random() * 260, life: 1.4 });
+      for (const m of meteors) {
+        m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
+        const tail = ink.createLinearGradient(m.x, m.y, m.x - m.vx * 0.22, m.y - m.vy * 0.22);
+        tail.addColorStop(0, '#fff'); tail.addColorStop(1, 'rgba(34, 228, 255, 0)');
+        ink.globalAlpha = Math.max(0, Math.min(1, m.life)); ink.strokeStyle = tail; ink.lineWidth = 2;
+        ink.beginPath(); ink.moveTo(m.x, m.y); ink.lineTo(m.x - m.vx * 0.22, m.y - m.vy * 0.22); ink.stroke();
+      }
+      meteors = meteors.filter((m) => m.life > 0);
+      // Electricidad desde Nova hasta lo señalado y por el borde del foco.
+      if (focus && !lite) {
+        if (Math.sin(t * 5) > 0.2 || flash > 0) bolt(guide.x, guide.y, focus.x + focus.w / 2, focus.y, '#22e4ff', 2);
+        if (Math.random() < 0.3 + flash) {
+          const top = Math.random() < 0.5, a = focus.x + Math.random() * focus.w, y = top ? focus.y : focus.y + focus.h;
+          bolt(a, y, Math.min(focus.x + focus.w, a + 40 + Math.random() * 90), y, COLORS[Math.floor(Math.random() * 3)], 1.5);
+        }
+      }
+      if (flash > 0) {
+        ink.globalAlpha = flash * 0.35; ink.fillStyle = '#8b5cf6'; ink.fillRect(0, 0, w, h);
+        flash = Math.max(0, flash - dt * 2.5);
+      }
       ink.fillStyle = '#fff';
       for (const star of stars) {
         ink.globalAlpha = 0.25 + Math.max(0, Math.sin(t * 2.4 + star.p)) * 0.7;
@@ -78,7 +134,8 @@ window.NovaTour = (() => {
         ink.strokeStyle = s.color; ink.lineWidth = 2;
         ink.beginPath(); ink.moveTo(s.x, s.y); ink.lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03); ink.stroke();
       }
-      sparks = sparks.filter((s) => s.life > 0);
+      sparks = sparks.filter((s) => s.life > 0).slice(-700);
+      drawGuide(dt, t);
       ink.globalAlpha = 1; ink.globalCompositeOperation = 'source-over';
     }
 
@@ -108,6 +165,9 @@ window.NovaTour = (() => {
       }
       card.style.left = `${clamp(x, w - cw)}px`;
       card.style.top = `${clamp(y, h - ch)}px`;
+      focus = box;
+      guide.tx = clamp(x, w - cw) + cw - 18;
+      guide.ty = clamp(y, h - ch) - 6;
       return box;
     }
 
@@ -118,7 +178,14 @@ window.NovaTour = (() => {
       show(step.view);
       if (step.tab) window.nova.showTab(step.tab);
       $('tourCount').textContent = `${index + 1} de ${STEPS.length}`;
-      $('tourTitle').textContent = step.title;
+      $('tourTitle').setAttribute('aria-label', step.title);
+      $('tourTitle').replaceChildren(...step.title.split(' ').flatMap((word, w) => {
+        const span = document.createElement('span');
+        span.textContent = word;
+        span.style.animationDelay = `${w * 90}ms`;
+        return [span, ' '];
+      }));
+      flash = 1;
       $('tourText').textContent = step.text;
       $('tourBack').disabled = index === 0;
       $('tourNext').textContent = step.last ? '¡Empezar!' : 'Siguiente';

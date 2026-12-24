@@ -352,14 +352,73 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 #nav button { white-space: nowrap; }
 .models button, .models small { white-space: normal; min-width: 0; }
 
-/* Terminal */
-#view-terminal.active { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-#console { flex: 1; min-height: 0; padding: 14px; border-radius: 18px; font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; user-select: text; background: rgba(3, 5, 18, .85); }
-#console:empty::after { content: 'Pide algo y aquí aparecerá el comando.'; opacity: .5; }
-#console .line { margin-bottom: 10px; animation: pop .3s var(--ease); }
-#console code { color: var(--cyan); word-break: break-all; font: inherit; }
-#console pre { white-space: pre-wrap; word-break: break-word; font: inherit; color: var(--green); }
-#console .error pre { color: var(--red); }
-#console .cancelado pre { color: var(--amber); }
-#terminalForm { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; font-family: Consolas, monospace; }
-#terminalForm input { flex: 1; font-family: inherit; }
+/* Avatar */
+.avatar { padding: 0; width: 34px; height: 34px; border-radius: 12px 12px 12px 4px; display: grid; place-items: center; background: linear-gradient(140deg, #1b1f52, #0c0e2a); border: 1px solid transparent; box-shadow: 0 0 0 1.5px var(--violet), 0 0 16px rgba(139, 92, 246, .55); flex: none; }
+.avatar svg { width: 72%; height: 72%; }
+.avatar:hover { transform: scale(1.12) rotate(-4deg); box-shadow: 0 0 0 2px var(--cyan), 0 0 22px var(--cyan); }
+.avatar.big { width: 48px; height: 48px; border-radius: 16px 16px 16px 6px; }
+.chat-head { display: flex; align-items: center; gap: 14px; }
+.msg.nova { position: relative; margin-left: 44px; max-width: calc(82% - 44px); }
+.msg .avatar { position: absolute; left: -44px; bottom: 0; }
+.msg.thinking { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.msg.thinking small { color: var(--muted); }
+.msg.thinking .avatar { animation: thinking 1.2s ease-in-out infinite; }
+@keyframes thinking { 50% { box-shadow: 0 0 0 2px var(--pink), 0 0 26px var(--pink); transform: translateY(-4px); } }
+
+/* Terminal (en el chat y en el taller) */
+.console { font: 12px/1.5 "Cascadia Mono", Consolas, monospace; user-select: text; }
+.console .line { margin-bottom: 8px; animation: pop .3s var(--ease); }
+.console code { color: var(--cyan); white-space: pre-wrap; word-break: break-word; font: inherit; display: block; }
+.console pre { white-space: pre-wrap; word-break: break-word; font: inherit; color: var(--green); margin: 0; }
+.console .error pre { color: var(--red); }
+.term { flex: none; margin-left: 44px; max-width: calc(92% - 44px); max-height: 230px; overflow-y: auto; border-radius: 14px; border: 1px solid rgba(34, 228, 255, .28); background: rgba(3, 5, 18, .9); padding: 0 12px 4px; animation: pop .35s var(--ease); }
+.term-bar { position: sticky; top: 0; display: flex; align-items: center; gap: 5px; padding: 6px 0; background: #040616; color: var(--muted); }
+.term-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); }
+.term-bar i:nth-child(2) { background: var(--amber); }
+.term-bar i:nth-child(3) { background: var(--green); margin-right: 6px; }
+
+/* Taller */
+#workspace { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; background: radial-gradient(circle at 20% 0, #1c1352, var(--bg) 60%); animation: zoom .4s var(--ease); }
+#workspace header { display: flex; align-items: center; gap: 14px; }
+.ws-head { flex: 1; }
+.ws-head p { color: var(--muted); }
+#workspace.working #wsAvatar { animation: thinking 1.2s ease-in-out infinite; }
+#workspace.working #wsStatus { color: var(--cyan); }
+#wsTask { user-select: text; max-height: 44px; overflow: hidden; }
+.ws-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ws-grid section { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; border-radius: 18px; }
+.ws-grid section:first-child { grid-row: span 2; }
+.ws-grid section > div { flex: 1; min-height: 0; margin-top: 8px; }
+#wsThought { white-space: pre-wrap; color: var(--muted); font-size: 12.5px; user-select: text; }
+#wsThought:empty::after { content: 'Aquí aparece mi razonamiento (con los modelos que piensan, como qwen3).'; opacity: .6; }
+#wsStage:empty::after { content: 'Carpetas, archivos y programas aparecerán aquí según los haga.'; opacity: .6; }
+#wsConsole:empty::after { content: 'Sin comandos todavía.'; opacity: .6; }
+.ws-card { position: relative; padding: 11px 14px; margin-bottom: 10px; border-radius: 14px; border: 1px solid var(--line); background: rgba(20, 24, 62, .75); animation: drop .5s cubic-bezier(.3, 1.5, .4, 1); overflow: hidden; }
+.ws-card small { display: block; color: var(--muted); word-break: break-all; }
+.ws-title { display: flex; align-items: center; gap: 8px; }
+.ws-icon { font-size: 22px; }
+.ws-name { color: var(--cyan); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ws-code { margin: 8px 0 0; max-height: 150px; overflow: auto; padding: 9px 11px; border-radius: 10px; background: #040616; color: #c9f7ff; font: 12px/1.5 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; user-select: text; }
+.ws-card.running { border-color: var(--cyan); box-shadow: 0 0 22px rgba(34, 228, 255, .35); }
+.ws-card.running::after { content: ''; position: absolute; left: -40%; bottom: 0; width: 40%; height: 3px; background: var(--electric); animation: sweep 1s linear infinite; }
+.ws-card.done { border-color: rgba(52, 245, 165, .55); }
+.ws-card.done .ws-title::after { content: '✔'; margin-left: auto; color: var(--green); animation: pop .4s var(--ease); }
+.ws-card.failed { border-color: var(--red); animation: shake .4s; }
+.ws-card .ws-error { color: var(--red); }
+@keyframes drop { from { opacity: 0; transform: translateY(-26px) scale(.9) rotate(-1.5deg); } }
+@keyframes sweep { to { left: 100%; } }
+@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+#wsForm { display: flex; gap: 10px; padding: 8px; border-radius: 16px; }
+#wsForm input { flex: 1; }
+@media (max-width: 800px) { .ws-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Tutorial: borde eléctrico, tarjeta que gira al entrar y título palabra a palabra */
+#tourSpot { animation: neon 2.4s linear infinite; }
+#tour.plain #tourSpot { animation: none; }
+@keyframes neon { 0%, 100% { border-color: var(--cyan); } 33% { border-color: var(--violet); } 66% { border-color: var(--pink); } }
+#tourCard.pop { animation: flip .65s cubic-bezier(.25, 1.35, .4, 1); }
+@keyframes flip { from { opacity: 0; transform: perspective(900px) rotateX(-55deg) translateY(30px) scale(.8); } }
+#tourTitle span { display: inline-block; background: var(--electric); -webkit-background-clip: text; background-clip: text; color: transparent; animation: word .55s cubic-bezier(.3, 1.7, .4, 1) both; }
+@keyframes word { from { opacity: 0; transform: translateY(-18px) scale(1.5); filter: blur(5px); } }
+#tourNext { animation: beckon 1.8s ease-in-out infinite; }
+@keyframes beckon { 50% { box-shadow: 0 0 26px var(--cyan); } }

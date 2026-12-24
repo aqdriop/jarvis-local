@@ -151,7 +151,7 @@ El lanzador `pyw main.pyw` usa el Python global, no el entorno virtual; solo sir
 | Parar | «cancela», o el botón **Cancelar** |
 | Ayuda | «ayuda» |
 
-Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides una acción, Nova la describe y pide confirmación.
+Cualquier otra cosa la piensa la IA local, que decide qué herramientas usar (ver abajo).
 
 **Dictar** (el botón del micrófono) deja el micrófono abierto, sin límite de silencio, y no envía nada hasta que vuelves a pulsarlo o das a `Enter`. Para corregir:
 
@@ -160,22 +160,16 @@ Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides
 
 El tutorial se puede saltar con `Esc` y repetir en **Configuración → Apariencia**.
 
-### Carpetas y archivos
+### El agente: carpetas, archivos y tu PC
 
-| Di o escribe | Qué hace |
-|---|---|
-| «crea una carpeta Viajes en documentos» · «en descargas crea la carpeta Fotos» | Crea la carpeta |
-| «crea una carpeta A y dentro otra llamada B» · «crea la carpeta Tal al revés» | Anidadas · nombre invertido (`laT`) |
-| «crea un archivo compra con el texto pan» | Crea `compra.txt` en el escritorio |
-| «añade 'leche' al archivo compra» · «cambia pan por agua en el archivo compra» | Edita el texto |
-| «corrige el archivo carta» | La IA reescribe un texto corto y te lo enseña antes de guardar |
-| «mueve / copia el archivo X a descargas» · «renombra la carpeta X a Y» | Mueve, copia o renombra |
-| «qué hay en documentos» · «lee el archivo X» · «abre la carpeta X» | Consulta (no abre programas) |
-| «elimina la carpeta X» · «deshaz» | Elimina (con confirmación) · recupera el último cambio |
+Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un script de Python llamado ejecutador», «ahora llámala Agua», «ordena mis fotos»). No hay frases fijas: el modelo decide los pasos y Nova le da herramientas para listar, buscar, leer, crear, escribir, mover, copiar y eliminar archivos, abrir programas y webs, buscar en internet, cambiar el volumen, hacer capturas, ejecutar macros y, preguntando siempre, lanzar comandos de PowerShell.
 
-Sin carpeta indicada se crea en el escritorio. La sección **Terminal** muestra el comando de PowerShell equivalente a cada acción; Nova lo hace con Python y nunca ejecuta comandos libres. Dicho con otras palabras, la IA propone los pasos y Nova pide confirmación.
+- En el chat aparece una terminal con lo que va haciendo. Toca el logo de Nova para abrir el **Taller**: los pasos, lo que piensa y la terminal en directo.
+- «deshaz» (o el botón) revierte los cambios de archivos de la última petición. No deshace comandos de PowerShell ni lo hecho por macros.
+- Pide confirmación antes de eliminar, sobrescribir, ejecutar PowerShell o una macro, y en carpetas protegidas.
+- Puede equivocarse, sobre todo con modelos pequeños: revisa lo que ha hecho.
 
-**Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Nunca se borran ni mueven las carpetas esenciales ni se toca la propia Nova. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
+**Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
 
 ### Elegir el modelo de IA
 
@@ -197,7 +191,7 @@ Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `a
 
 | Sección | Claves principales |
 |---|---|
-| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `confirmar_acciones_ia` |
+| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s` |
 | `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
 | `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
 | `interfaz` | `intro`, `animaciones`, `tutorial_visto` |
@@ -292,14 +286,14 @@ Texto ──┐
 Voz ────┘       │              │
  (Vosk)         │          sin coincidencia
                 │              ▼
-                │        Ollama (localhost): clasificar o conversar
+                │        Ollama (localhost): agente con herramientas
                 ▼
           cola de eventos ─► puente pywebview ─► interfaz web
 ```
 
 El micrófono, la síntesis, los comandos, las macros y las llamadas a Ollama van en hilos aparte. La interfaz es una página local (`nova/ui/web`) que recoge los eventos y solo puede llamar a los métodos de `nova/ui/api.py`.
 
-El modelo de lenguaje nunca ejecuta nada. Propone un JSON con una operación de una lista cerrada, que se valida contra la configuración y contra lo que de verdad escribiste.
+El modelo de lenguaje elige herramientas; `agent.py` las valida y ejecuta, y pide confirmación en lo delicado.
 
 ```
 jarvis-local/
@@ -312,7 +306,8 @@ jarvis-local/
 │   ├── diagnostico.py       Autocomprobación de la instalación
 │   ├── assistant.py         Coordinación, confirmaciones y ciclo de vida
 │   ├── rules.py             Órdenes directas en español
-│   ├── ai_intents.py        Clasificación con IA y su validación
+│   ├── agent.py             El agente: herramientas y bucle
+│   ├── files.py             Archivos, permisos y deshacer
 │   ├── ollama_client.py     API local y arranque o parada del servidor
 │   ├── voice.py             Micrófono, Vosk y pyttsx3
 │   ├── actions.py           Aplicaciones, webs, volumen, capturas, ventanas

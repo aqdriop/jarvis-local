@@ -157,16 +157,31 @@ def ui():
         assistant.files.known = {**assistant.files.known, "escritorio": folder}
         assistant.files.protected = []
         assistant.files.app_dir, assistant.files.data_dir = work / "nova", work / "datos"
-        assistant.submit("crea una carpeta Pruebas Nova en escritorio", "interfaz")
-        wait_js("document.getElementById('console').textContent.includes('New-Item')", 30)
-        assert (folder / "Pruebas Nova").is_dir()
-        js("window.nova.show('terminal')")
-        time.sleep(1.5)
-        shot("terminal")
+        events.emit("busy", True)
+        events.emit("agent_start", "crea la carpeta Pruebas Nova con un script", "prueba")
+        events.emit("think", "Primero la carpeta y después el archivo.")
+        with assistant.files.batch("prueba"):  # las herramientas reales; el modelo se evalúa aparte
+            assistant.agent._read_outside, assistant.agent._user_text = False, ""
+            assistant.agent.call("crear_carpeta", {"ruta": "Escritorio/Pruebas Nova"})
+            assistant.agent.call("escribir_archivo", {"ruta": "Escritorio/Pruebas Nova/hola.py",
+                                                      "contenido": "print('hola')\n"})
+        events.emit("busy", False)
+        assert (folder / "Pruebas Nova" / "hola.py").is_file()
+        wait_js("(document.querySelector('.term')?.textContent || '').includes('New-Item')", 30)
+        time.sleep(1)
+        shot("chat-terminal")
+        js("document.querySelector('.msg.nova .avatar').click()")
+        wait_js("!document.getElementById('workspace').hidden")
+        time.sleep(3)
+        shot("taller")
+        assert js("document.querySelectorAll('#wsStage .ws-card.done').length") == 2
         js("document.getElementById('undo').click()")
-        wait_js("document.getElementById('console').textContent.includes('Deshecho')", 30)
+        deadline = time.monotonic() + 30
+        while (folder / "Pruebas Nova").exists() and time.monotonic() < deadline:
+            time.sleep(0.2)
         assert not (folder / "Pruebas Nova").exists()
-        results["archivos"] = "creada y deshecha"
+        js("document.getElementById('wsClose').click()")
+        results["archivos"] = "creada, vista y deshecha"
         js("window.nova.show('updates')")
         time.sleep(1)
         shot("actualizaciones")

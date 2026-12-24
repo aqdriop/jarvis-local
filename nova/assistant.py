@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import queue
 import re
 import threading
@@ -449,7 +448,7 @@ class Assistant:
         """Una orden corta y simple; lo compuesto o dudoso lo piensa la IA."""
         words = normalize(text).split()
         if intent.action == "clarify":
-            return intent.target.startswith("Por seguridad") or intent.target.startswith("De acuerdo")
+            return bool(intent.pending) or intent.target.startswith(("Por seguridad", "De acuerdo"))
         if intent.action not in INSTANT:
             return False
         if intent.action in ("search_youtube", "search_google", "run_macro"):

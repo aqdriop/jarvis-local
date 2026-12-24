@@ -41,7 +41,6 @@
         <button data-view="home" class="active"><em>✦</em>Asistente</button>
         <button data-view="quick"><em>⚡</em>Accesos y macros</button>
         <button data-view="settings"><em>⚙</em>Configuración</button>
-        <button data-view="terminal"><em>▮</em>Terminal</button>
         <button data-view="history"><em>◷</em>Historial</button>
         <button data-view="updates"><em>✧</em>Actualizaciones</button>
       </nav>
@@ -56,7 +55,10 @@
       <!-- ASISTENTE -->
       <section class="view active" id="view-home">
         <div class="chat-column">
-          <header><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito.</p></header>
+          <header class="chat-head">
+            <button type="button" class="avatar big" id="openWorkspace" title="Abrir mi taller"><svg><use href="#logo"/></svg></button>
+            <div><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito. Toca mi logo para verme trabajar.</p></div>
+          </header>
           <div id="chat" aria-live="polite"></div>
           <div class="suggestions" id="suggestions"></div>
           <div id="dictation" class="glass" hidden>
@@ -155,7 +157,7 @@
             <label>Ruta de ollama.exe (opcional)<span class="inline"><input id="ollamaPath"><button data-browse="exe" data-target="ollamaPath">Examinar</button></span></label>
             <label>Dirección local<input id="ollamaUrl"></label>
             <label>Espera al arrancar (s)<input id="ollamaTimeout" type="number" min="1" max="300"></label>
-            <label class="switch"><input type="checkbox" id="confirmAi"><span></span><b>Confirmar las acciones que interprete la IA (recomendado)</b></label>
+            <p class="muted">La IA decide los pasos con herramientas. Siempre pregunta antes de borrar, sobrescribir, tocar carpetas protegidas o ejecutar un comando de PowerShell.</p>
             <div class="buttons">
               <button data-call="reconnect_ollama">Reconectar Ollama</button>
               <button id="pull" class="primary">Descargar modelo…</button>
@@ -233,22 +235,27 @@
       </section>
 
       <!-- ACTUALIZACIONES -->
-      <section class="view" id="view-terminal">
-        <header class="row">
-          <div><h1>Terminal</h1><p>Lo que hace Nova, escrito como comando de PowerShell.</p></div>
-          <div class="buttons"><button id="undo">↶ Deshacer</button><button id="clearTerminal" class="ghost">Limpiar</button></div>
-        </header>
-        <div id="console" class="glass scroll" aria-live="polite"></div>
-        <form id="terminalForm" class="glass"><b>Nova&gt;</b>
-          <input id="terminalInput" autocomplete="off" maxlength="2000" placeholder="crea una carpeta Viajes en documentos"></form>
-        <small class="muted">Aquí solo se aceptan órdenes para Nova, no comandos de Windows. Los comandos mostrados son el equivalente de lo que Nova hace.</small>
-      </section>
-
       <section class="view" id="view-updates">
         <header><h1>Actualizaciones</h1><p>Novedades y parches de Nova, explicados uno a uno.</p></header>
         <div id="updates" class="scroll"></div>
       </section>
     </main>
+  </div>
+
+  <div id="workspace" hidden>
+    <header>
+      <button type="button" class="avatar big" id="wsAvatar" title="Volver al chat"><svg><use href="#logo"/></svg></button>
+      <div class="ws-head"><h2>Taller de <span class="electric">Nova</span></h2><p><b id="wsStatus">Lista</b> · <span id="wsModel"></span></p></div>
+      <button type="button" id="undo">↶ Deshacer</button>
+      <button type="button" id="wsClose" class="ghost">✕ Cerrar</button>
+    </header>
+    <p id="wsTask" class="muted">Pídeme algo y aquí verás cómo lo hago.</p>
+    <div class="ws-grid">
+      <section class="glass"><h3>Lo que voy haciendo</h3><div id="wsStage" class="scroll"></div></section>
+      <section class="glass"><h3>Lo que pienso</h3><div id="wsThought" class="scroll"></div></section>
+      <section class="glass"><h3>Terminal</h3><div id="wsConsole" class="scroll console"></div></section>
+    </div>
+    <form id="wsForm" class="glass"><input id="wsInput" autocomplete="off" maxlength="2000" placeholder="Pídeme algo más…"><button type="submit" class="send">➤</button></form>
   </div>
 
   <div id="modal" hidden>
@@ -308,6 +315,7 @@
   <script src="intro.js"></script>
   <script src="novedades.js"></script>
   <script src="tour.js"></script>
+  <script src="workspace.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
