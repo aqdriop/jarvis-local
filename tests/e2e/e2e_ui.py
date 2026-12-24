@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from common import ROOT, check, finish, note, publish
@@ -50,6 +51,9 @@ def ui():
     from nova.ui.app import create
 
     config = ConfigManager(work / "config.json")
+    data = config.snapshot()
+    data["ollama"]["ordenes_rapidas"] = True  # aquí se prueba la ventana; el agente se evalúa aparte
+    config.save(data)
     events = EventBus()
     assistant = Assistant(config, events, History(work / "historial.jsonl"))
     window, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
@@ -118,7 +122,7 @@ def ui():
         wait_js("!document.getElementById('tour').hidden", 30)
         time.sleep(2.5)
         shot("tutorial")
-        for number in range(2, 14):
+        for number in range(2, 15):
             js("document.getElementById('tourNext').click()")
             time.sleep(1.2)
             if number in (4, 8):
@@ -182,6 +186,22 @@ def ui():
         assert not (folder / "Pruebas Nova").exists()
         js("document.getElementById('wsClose').click()")
         results["archivos"] = "creada, vista y deshecha"
+        js("window.nova.show('agenda')")
+        js("document.getElementById('routineName').value = 'modo prueba';"
+           "document.getElementById('routineSteps').value = 'abre youtube';"
+           "document.getElementById('routineForm').requestSubmit()")
+        wait_js("document.getElementById('routines').textContent.includes('modo prueba')", 30)
+        assert assistant.agenda.find_routine("modo prueba")
+        assistant.agenda.add_reminder("sacar la pizza", datetime.now() + timedelta(seconds=2))
+        wait_js("!document.getElementById('modal').hidden", 30)
+        time.sleep(0.8)
+        shot("aviso")
+        assert "pizza" in js("document.getElementById('modal').textContent")
+        js("document.getElementById('modalYes').click()")
+        wait_js("document.getElementById('modal').hidden")
+        time.sleep(1)
+        shot("agenda")
+        results["agenda"] = "rutina guardada y aviso mostrado"
         js("window.nova.show('updates')")
         time.sleep(1)
         shot("actualizaciones")

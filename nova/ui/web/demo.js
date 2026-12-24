@@ -28,8 +28,8 @@ window.NovaDemo = (() => {
   const config = {
     archivos: { permiso_protegidas: 'preguntar' },
     interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
-    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:3b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
-    voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9, idioma: 'es', oido: 'small', voz_natural: 'es_ES-davefx-medium' },
+    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:3b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true, ordenes_rapidas: false },
+    voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9, idioma: 'es', oido: 'small', voz_natural: 'es_ES-davefx-medium', atajo: 'ctrl+alt+n' },
     sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true },
     aplicaciones: { vscode: { nombre: 'VS Code', alias: ['vs code'], rutas: ['Code.exe'], proceso: 'Code.exe' } },
     webs: { youtube: { nombre: 'YouTube', alias: ['youtube'], url: 'https://www.youtube.com' } },
@@ -53,6 +53,10 @@ window.NovaDemo = (() => {
       later(reply.split(' ').length * 55, () => { emit('stream_end'); emit('busy', false); record(text, reply, 'ok'); });
     });
   }
+  let agenda = {
+    rutinas: [{ nombre: 'modo estudio', instrucciones: 'Abre VS Code, pon música en YouTube y baja el volumen a 20.', hora: '17:00' }],
+    recordatorios: [{ id: 1, texto: 'Sacar la pizza', cuando: new Date(Date.now() + 1200000).toISOString(), repetir: '' }],
+  };
   const api = {
     init: async () => {
       later(900, () => { emit('ollama', 'on', 'IA iniciada por Nova', ''); emit('log', 'info', 'Modo demostración'); emit('voices', [['es', 'Microsoft Helena - Spanish']]); });
@@ -88,6 +92,15 @@ window.NovaDemo = (() => {
       for (const [k, v] of Object.entries(changes)) config[k] = ['webs', 'accesos_rapidos'].includes(k) ? v : { ...config[k], ...v };
       return { ok: true, config: structuredClone(config) };
     },
+    agenda: async () => structuredClone(agenda),
+    add_reminder: async (texto, cuando) => { agenda.recordatorios.push({ id: Date.now(), texto, cuando, repetir: '' }); return { ok: true }; },
+    delete_reminder: async (id) => { agenda.recordatorios = agenda.recordatorios.filter((r) => r.id !== id); return { ok: true }; },
+    save_routine: async (nombre, instrucciones, hora) => {
+      agenda.rutinas = [...agenda.rutinas.filter((r) => r.nombre !== nombre), { nombre, instrucciones, hora }];
+      return { ok: true };
+    },
+    delete_routine: async (name) => { agenda.rutinas = agenda.rutinas.filter((r) => r.nombre !== name); return { ok: true }; },
+    run_routine: async (name) => answer(`Haz la rutina «${name}»`),
     natural_options: async () => ({
       languages: { es: 'español', en: 'inglés', de: 'alemán', fr: 'francés' },
       voices: [['es_ES-davefx-medium', 'David (España)', false], ['en_US-lessac-medium', 'Lessac (EE. UU.)', false]],

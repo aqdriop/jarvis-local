@@ -422,3 +422,11 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 @keyframes word { from { opacity: 0; transform: translateY(-18px) scale(1.5); filter: blur(5px); } }
 #tourNext { animation: beckon 1.8s ease-in-out infinite; }
 @keyframes beckon { 50% { box-shadow: 0 0 26px var(--cyan); } }
+
+/* Rutinas y recordatorios */
+#view-agenda h2 { margin-bottom: 10px; }
+.agenda-form { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.agenda-form textarea { min-height: 84px; white-space: pre-wrap; font-family: inherit !important; font-size: 13.5px !important; }
+.agenda-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+#routines .macro p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#routines .buttons, #reminders .buttons { margin-top: 6px; }

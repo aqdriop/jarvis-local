@@ -183,12 +183,15 @@ class OllamaClient:
             raise OllamaError("La respuesta de Ollama quedó incompleta.")
         return "".join(content).strip(), calls
 
-    def warm(self, model: str, system: str, cancel: threading.Event) -> None:
+    def warm(self, model: str, system: str, cancel: threading.Event,
+             tools: list[dict] | None = None) -> None:
         """Carga el modelo y procesa las instrucciones antes de la primera pregunta."""
         if is_cloud_model(model):
             return
         payload = {"model": model, "messages": [{"role": "system", "content": system}], "stream": True,
                    "keep_alive": KEEP_ALIVE, "options": {"num_ctx": NUM_CTX, "num_predict": 1}}
+        if tools:
+            payload["tools"] = tools
         for _item in self._stream("/api/chat", payload, cancel, timeout=180):
             pass
 

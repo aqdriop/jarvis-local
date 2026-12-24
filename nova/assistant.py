@@ -9,10 +9,12 @@ from datetime import datetime
 
 from . import files, natural, ollama_client
 from .actions import ActionError, SystemActions
-from .agent import Agent
+from .agenda import Agenda
+from .agent import TOOLS, Agent
 from .config_manager import PROJECT_DIR, ConfigManager
 from .events import ConfirmRequest, EventBus
 from .history import History
+from .hotkey import Hotkey
 from .macro_engine import MacroCancelled, MacroError, MacroRunner
 from .rules import Intent, RuleEngine, normalize
 from .voice import Speaker, VoiceListener
@@ -70,6 +72,9 @@ class Assistant:
         self.speaker = None
         self.listener = None
         self.agent = Agent(self)
+        self.hotkey: Hotkey | None = None
+        self.agenda = Agenda(self.files.data_dir / "agenda.json", self._remind, self._routine,
+                             lambda: events.emit("agenda"))
         self._end_stream = None
         self._build_ollama()
         if start_voice:
@@ -102,9 +107,47 @@ class Assistant:
         if self.listener:
             self.listener.preload()
         self.connect_ollama()
+        self.agenda.start()
+        if self.listener:
+            self.set_hotkey()
         threading.Thread(target=self._monitor, daemon=True, name="monitor-ollama").start()
         if self.listener and self.config.section("voz")["escucha_continua"]:
             self.listener.set_continuous(True)
+
+    # --- Atajo, recordatorios y rutinas --------------------------------------
+    def set_hotkey(self) -> None:
+        if self.hotkey:
+            self.hotkey.close()
+        self.hotkey = Hotkey(self.config.section("voz")["atajo"], self._hotkey_pressed)
+        if self.hotkey.error:
+            self.log(self.hotkey.error, "aviso")
+
+    def _hotkey_pressed(self) -> None:
+        if not self.listener:
+            return
+        self.hush()
+        try:
+            import winsound
+
+            winsound.MessageBeep()
+        except ImportError:
+            pass
+        self.listener.listen_once()
+
+    def _remind(self, item: dict) -> None:
+        late = " (se cumplió con Nova cerrada o el equipo suspendido)" if item["tarde"] else ""
+        text = f"Recordatorio: {item['texto']}{late}"
+        self.events.emit("reminder", text)
+        self.say(text)
+        self.record(f"Recordatorio {item['id']}", item["texto"], "ok", "agenda")
+
+    def _routine(self, routine: dict) -> None:
+        self.run_routine(routine["nombre"], "agenda")
+
+    def run_routine(self, name: str, source: str = "interfaz") -> None:
+        routine = self.agenda.find_routine(name)
+        if routine:
+            self.submit(f"Haz la rutina «{routine['nombre']}»: {routine['instrucciones']}", source)
 
     # --- Mensajes -----------------------------------------------------------
     def log(self, text: str, level: str = "info") -> None:
@@ -166,7 +209,8 @@ class Assistant:
 
     def _warm(self, model: str) -> None:
         try:
-            self.client.warm(model, WARM_PROMPT, self._closing)
+            # Se procesan ya las instrucciones y las herramientas: la primera orden responde antes.
+            self.client.warm(model, self.agent.messages("")[0]["content"], self._closing, TOOLS)
             self.log("IA lista para responder.")
         except (ollama_client.OllamaError, ollama_client.Cancelled):
             pass  # la primera pregunta mostrará el error, si sigue habiéndolo
@@ -248,6 +292,8 @@ class Assistant:
             self.refresh_models()
         if self.listener and previous["voz"] != current["voz"]:
             self.listener.reload()
+            if previous["voz"]["atajo"] != current["voz"]["atajo"]:
+                self.set_hotkey()
 
     # --- Confirmaciones -------------------------------------------------------
     def confirm(self, title: str, message: str, cancel: threading.Event | None = None) -> bool:
@@ -319,7 +365,7 @@ class Assistant:
         if self._pending and intent is None:
             intent = rules.parse(f"{self._pending} {text}")
         self._pending = ""
-        if intent is None or (not self._instant(intent, text) and self.client.is_alive()):
+        if intent is None or self._should_think(intent, text, config):
             self._think(text, source, config)
         elif intent.action == "clarify":
             self._pending = intent.pending
@@ -466,6 +512,22 @@ class Assistant:
         self._macro_thread.start()
 
     # --- IA -----------------------------------------------------------------------
+    def _should_think(self, intent: Intent, text: str, config: dict) -> bool:
+        """La IA decide todo. Las reglas fijas quedan para ayuda, deshacer, seguridad y cuando no hay IA."""
+        if intent.action in ("help", "undo"):
+            return False
+        if intent.action == "clarify" and not intent.pending \
+                and intent.target.startswith(("Por seguridad", "De acuerdo")):
+            return False
+        if config["ollama"]["ordenes_rapidas"] and self._instant(intent, text):
+            return False
+        if not self.client.is_alive():
+            return False
+        try:
+            return self.client.has_model(config["ollama"]["modelo"], self.client.list_models())
+        except ollama_client.OllamaError:
+            return False
+
     def _instant(self, intent: Intent, text: str) -> bool:
         """Una orden corta y simple; lo compuesto o dudoso lo piensa la IA."""
         words = normalize(text).split()
@@ -552,4 +614,7 @@ class Assistant:
             self.speaker.close()
         if self._macro_thread:
             self._macro_thread.join(timeout=2)
+        if self.hotkey:
+            self.hotkey.close()
+        self.agenda.close()
         self.server.stop()

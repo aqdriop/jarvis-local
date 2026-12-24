@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import hotkey
 from .files import PERMISSION_MODES
 
 # Empaquetado como .exe, los datos del usuario viven junto al ejecutable.
@@ -33,6 +34,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ruta": "",
         "tiempo_inicio_s": 30,
         "confirmar_acciones_ia": True,
+        "ordenes_rapidas": False,  # reglas fijas al instante, sin pensar
     },
     "voz": {
         "microfono": "",
@@ -46,6 +48,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "volumen": 0.9,
         "idioma": "es",
         "oido": "small",  # modelo de Whisper; si no está descargado se usa Vosk
+        "atajo": "ctrl+alt+n",  # atajo global para hablar; "" lo desactiva
         "voz_natural": "es_ES-davefx-medium",  # voz de Piper; "" o sin descargar: la de Windows
     },
     "sistema": {
@@ -217,7 +220,15 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("voz.voz_natural u oido no son válidos.")
     if not isinstance(cfg["ollama"].get("modelo_vision"), str):
         errors.append("ollama.modelo_vision debe ser texto.")
-    for section, key in (("ollama", "confirmar_acciones_ia"), ("voz", "escucha_continua"),
+    try:
+        if voz.get("atajo"):
+            hotkey.parse(voz["atajo"])
+        elif voz.get("atajo") != "":
+            errors.append("voz.atajo debe ser texto.")
+    except (ValueError, AttributeError) as exc:
+        errors.append(str(exc))
+    for section, key in (("ollama", "ordenes_rapidas"), ("ollama", "confirmar_acciones_ia"),
+                         ("voz", "escucha_continua"),
                          ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre"),
                          ("interfaz", "intro"), ("interfaz", "animaciones"),
                          ("interfaz", "tutorial_visto")):

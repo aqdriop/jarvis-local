@@ -13,7 +13,8 @@
     "modelo_vision": "qwen2.5vl:3b",
     "ruta": "",
     "tiempo_inicio_s": 30,
-    "confirmar_acciones_ia": true
+    "confirmar_acciones_ia": true,
+    "ordenes_rapidas": false
   },
   "voz": {
     "microfono": "",
@@ -33,7 +34,8 @@
     "volumen": 0.9,
     "idioma": "es",
     "oido": "small",
-    "voz_natural": "es_ES-davefx-medium"
+    "voz_natural": "es_ES-davefx-medium",
+    "atajo": "ctrl+alt+n"
   },
   "sistema": {
     "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",

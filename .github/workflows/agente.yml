@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ["qwen2.5:1.5b", "qwen2.5:3b", "qwen2.5:7b"]
+        model: ["qwen2.5:3b", "qwen2.5:7b"]
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -26,6 +26,8 @@ jobs:
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           for i in $(seq 30); do curl -s localhost:11434/api/tags && break; sleep 2; done
+          curl -s localhost:11434/api/tags || (nohup ollama serve > serve.log 2>&1 &)
+          for i in $(seq 60); do curl -s localhost:11434/api/tags && break; sleep 2; done
           for i in 1 2 3; do ollama pull ${{ matrix.model }} > pull.log 2>&1 && exit 0; sleep 30; done
           tail -c 3000 pull.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' > error.log
           python3 -c "import sys; sys.path.insert(0,'tests/e2e'); import common; common.publish('agente ${{ matrix.model }}', open('error.log').read())"

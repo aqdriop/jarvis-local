@@ -17,6 +17,7 @@ from nova.events import EventBus  # noqa: E402
 from nova.files import FileManager  # noqa: E402
 from nova.history import History  # noqa: E402
 
+AGENDA = dict  # la pone main()
 SCENARIOS = [
     ("Crea una carpeta en mi escritorio llamada cocina y adentro haya un script de py llamado ejecutador",
      lambda d: (d / "cocina" / "ejecutador.py").is_file()),
@@ -28,6 +29,10 @@ SCENARIOS = [
      lambda d: (d / "Fotos" / "playa.jpg").is_file() and (d / "Textos" / "lista.txt").is_file()),
     ("borra la carpeta Basura de mi escritorio", lambda d: not (d / "Basura").exists()),
     ("¿cuánto es 7 por 8?", lambda d: True),
+    ("avísame en 20 minutos de sacar la pizza del horno",
+     lambda d: any("pizza" in r["texto"].lower() for r in AGENDA()["recordatorios"])),
+    ("crea una rutina llamada modo estudio que abra YouTube y ponga el volumen a 20, cada día a las 17:00",
+     lambda d: any(r["hora"] == "17:00" for r in AGENDA()["rutinas"])),
 ]
 
 
@@ -50,6 +55,8 @@ def main(model: str) -> int:
     manager = FileManager(root / "nova" / "datos", root / "nova", known=known, protected=[], home=root / "yo")
     assistant = Assistant(config, events, history, start_voice=False, file_manager=manager)
     passed = 0
+    global AGENDA
+    AGENDA = assistant.agenda.snapshot
     for text, check in SCENARIOS:
         before, started, thinking, commands, said = len(history.entries()), time.monotonic(), [], [], []
         assistant.submit(text)

@@ -40,6 +40,7 @@
         <span class="indicator"></span>
         <button data-view="home" class="active"><em>✦</em>Asistente</button>
         <button data-view="quick"><em>⚡</em>Accesos y macros</button>
+        <button data-view="agenda"><em>❖</em>Rutinas y avisos</button>
         <button data-view="settings"><em>⚙</em>Configuración</button>
         <button data-view="history"><em>◷</em>Historial</button>
         <button data-view="updates"><em>✧</em>Actualizaciones</button>
@@ -138,6 +139,7 @@
             <label>Modelo Vosk (carpeta)<span class="inline"><input id="vosk"><button data-browse="folder" data-target="vosk">Examinar</button></span></label>
             <label>Palabra clave<input id="wake"></label>
             <label>Variantes (con comas)<input id="variants"></label>
+            <label>Atajo para hablar desde cualquier sitio (vacío: ninguno)<input id="hotkey" placeholder="ctrl+alt+n"></label>
             <label>Idioma en el que hablamos<select id="language"></select></label>
             <label>Voz natural<span class="inline"><select id="naturalVoice"></select><button id="getVoice">Descargar</button></span></label>
             <label>Oído mejorado (Whisper)<span class="inline"><select id="ear"></select><button id="getEar">Descargar</button></span></label>
@@ -162,6 +164,7 @@
             <label>Ruta de ollama.exe (opcional)<span class="inline"><input id="ollamaPath"><button data-browse="exe" data-target="ollamaPath">Examinar</button></span></label>
             <label>Dirección local<input id="ollamaUrl"></label>
             <label>Espera al arrancar (s)<input id="ollamaTimeout" type="number" min="1" max="300"></label>
+            <label class="switch"><input type="checkbox" id="quickOrders"><span></span><b>Respuestas rápidas: las órdenes cortas usan reglas fijas, sin pensar</b></label>
             <p class="muted">La IA decide los pasos con herramientas. Siempre pregunta antes de borrar, sobrescribir, tocar carpetas protegidas o ejecutar un comando de PowerShell.</p>
             <div class="buttons">
               <button data-call="reconnect_ollama">Reconectar Ollama</button>
@@ -240,6 +243,32 @@
       </section>
 
       <!-- ACTUALIZACIONES -->
+      <section class="view" id="view-agenda">
+        <header><h1>Rutinas y <span class="electric">avisos</span></h1><p>También puedes pedírmelo hablando: «avísame en 20 minutos».</p></header>
+        <div class="split">
+          <div class="scroll">
+            <h2>Rutinas</h2>
+            <div id="routines"></div>
+            <form id="routineForm" class="card glass agenda-form">
+              <input id="routineName" placeholder="Nombre, p. ej. modo estudio" maxlength="60" required>
+              <textarea id="routineSteps" placeholder="Qué hago: abre VS Code, pon música en YouTube y baja el volumen a 20" maxlength="1000" required></textarea>
+              <label>Cada día a las (opcional)<input id="routineTime" type="time"></label>
+              <button class="primary">Guardar rutina</button>
+            </form>
+          </div>
+          <div class="scroll">
+            <h2>Recordatorios</h2>
+            <div id="reminders"></div>
+            <form id="reminderForm" class="card glass agenda-form">
+              <input id="reminderText" placeholder="Qué te recuerdo" maxlength="200" required>
+              <label>Cuándo<input id="reminderWhen" type="datetime-local" required></label>
+              <button class="primary">Añadir recordatorio</button>
+            </form>
+            <p class="muted">Solo avisan con Nova abierta. Si estaba cerrada, te lo digo al abrirla.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="view" id="view-updates">
         <header><h1>Actualizaciones</h1><p>Novedades y parches de Nova, explicados uno a uno.</p></header>
         <div id="updates" class="scroll"></div>

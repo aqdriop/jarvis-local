@@ -13,9 +13,11 @@ import queue
 import shutil
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from .. import __version__, dictation, natural, ollama_client
+from ..agenda import AgendaError
 from ..assistant import Assistant
 from ..config_manager import PROJECT_DIR, ConfigError
 from ..events import EventBus
@@ -41,8 +43,8 @@ VOICE_TEXT = {
 EDITABLE = {
     "archivos": {"permiso_protegidas"},
     "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
-            "velocidad", "volumen", "escucha_continua", "respuesta_hablada", "idioma", "oido", "voz_natural"},
-    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
+            "velocidad", "volumen", "escucha_continua", "respuesta_hablada", "idioma", "oido", "voz_natural", "atajo"},
+    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia", "ordenes_rapidas"},
     "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
     "interfaz": {"intro", "animaciones", "tutorial_visto"},
 }
@@ -117,7 +119,7 @@ class Api:
             macro = self._config.section("macros").get(data[0], {})
             if macro.get("minimizar"):
                 self._host.attention()
-        if name == "recorded":
+        if name in ("recorded", "reminder"):
             self._host.attention()
         if name == "ollama":
             state, label = OLLAMA_LOOK.get(data[0], ("off", str(data[0])))
@@ -351,6 +353,40 @@ class Api:
         """La página solo llama aquí después de que el usuario confirme."""
         if str(model).strip():
             self._assistant.pull_model(str(model).strip())
+
+    # --- Agenda ---------------------------------------------------------------
+    def agenda(self) -> dict:
+        return self._assistant.agenda.snapshot()
+
+    def add_reminder(self, text: str, when: str) -> dict:
+        """``when`` llega del selector de fecha: AAAA-MM-DDTHH:MM."""
+        try:
+            moment = datetime.fromisoformat(str(when))
+            if moment <= datetime.now():
+                return _fail("Esa fecha ya ha pasado.")
+            self._assistant.agenda.add_reminder(str(text), moment)
+        except (ValueError, TypeError, OSError) as exc:
+            return _fail(str(exc) if isinstance(exc, AgendaError) else "Indica qué y cuándo.")
+        return {"ok": True}
+
+    def delete_reminder(self, number: int) -> dict:
+        return self._agenda_change(lambda agenda: agenda.remove_reminder(int(number)))
+
+    def save_routine(self, name: str, instructions: str, clock: str) -> dict:
+        return self._agenda_change(lambda agenda: agenda.save_routine(str(name), str(instructions), str(clock)))
+
+    def delete_routine(self, name: str) -> dict:
+        return self._agenda_change(lambda agenda: agenda.remove_routine(str(name)))
+
+    def run_routine(self, name: str) -> None:
+        self._assistant.run_routine(str(name))
+
+    def _agenda_change(self, change) -> dict:
+        try:
+            change(self._assistant.agenda)
+        except (AgendaError, OSError) as exc:
+            return _fail(str(exc))
+        return {"ok": True}
 
     def natural_options(self) -> dict:
         return {"languages": natural.LANGUAGES,

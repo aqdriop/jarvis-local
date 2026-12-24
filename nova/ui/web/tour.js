@@ -10,6 +10,7 @@ window.NovaTour = (() => {
     { view: 'home', target: '#wakeSwitch', around: 'label', title: 'Sin manos', text: 'Con la escucha continua di «Nova» y la orden. El interruptor de abajo apaga mi voz.' },
     { view: 'quick', target: '#shortcuts', title: 'Accesos rápidos', text: 'Tus programas y webs favoritos a un clic.' },
     { view: 'quick', target: '#record', title: 'Graba macros', text: 'Pulsa, haz los pasos con ratón y teclado y termina con Ctrl + Mayús + F9. Luego los repito por ti.' },
+    { view: 'agenda', target: '#routineForm', title: 'Rutinas y avisos', text: 'Junta varias tareas bajo un nombre, a una hora si quieres, o pídeme que te avise. Y con Ctrl + Alt + N me hablas desde cualquier programa.' },
     { view: 'settings', tab: 'ia', target: '#modelPresets', title: 'Elige mi cerebro', text: 'Un modelo mayor responde mejor y ocupa más memoria. Todo funciona en tu equipo.' },
     { view: 'settings', tab: 'voz', target: '#tabs', title: 'A tu gusto', text: 'Micrófono, voz, aplicaciones, webs, macros y apariencia.' },
     { view: 'home', target: '#openWorkspace', title: 'Mi taller', text: 'Toca mi logo (también mientras pienso) y verás mi razonamiento, las carpetas y archivos según los creo y la terminal.' },

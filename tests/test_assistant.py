@@ -13,7 +13,7 @@ class AssistantTests(unittest.TestCase):
     def setUp(self):
         self.fake = FakeOllama()
         self.addCleanup(self.fake.close)
-        config = temp_config(self, ollama={"url": self.fake.url})
+        config = temp_config(self, ollama={"url": self.fake.url, "ordenes_rapidas": True})
         self.actions = FakeActions(config)
         self.history = History(config.path.parent / "h.jsonl")
         self.events = EventBus()

@@ -310,10 +310,11 @@
     const values = {
       vosk: voz.ruta_modelo_vosk, wake: voz.palabra_clave, variants: voz.variantes_palabra_clave.join(', '),
       rate: voz.velocidad, volume: voz.volumen, captures: sistema.carpeta_capturas, step: sistema.paso_volumen,
-      model: ollama.modelo, visionModel: ollama.modelo_vision, ollamaPath: ollama.ruta, ollamaUrl: ollama.url, ollamaTimeout: ollama.tiempo_inicio_s,
+      hotkey: voz.atajo, model: ollama.modelo, visionModel: ollama.modelo_vision, ollamaPath: ollama.ruta, ollamaUrl: ollama.url, ollamaTimeout: ollama.tiempo_inicio_s,
     };
     for (const [id, value] of Object.entries(values)) $(id).value = value;
     $('confirmClose').checked = sistema.confirmar_cierre;
+    $('quickOrders').checked = ollama.ordenes_rapidas;
     $('introSwitch').checked = interfaz.intro;
     $('animSwitch').checked = interfaz.animaciones;
     $('protectedMode').value = config.archivos.permiso_protegidas;
@@ -419,13 +420,14 @@
         microfono: $('mic').value === DEFAULT_MIC ? '' : $('mic').value,
         ruta_modelo_vosk: $('vosk').value.trim(), palabra_clave: $('wake').value.trim().toLowerCase(),
         variantes_palabra_clave: split($('variants').value, ','), voz_tts: $('voice').value,
+        atajo: $('hotkey').value.trim().toLowerCase(),
         idioma: $('language').value || config.voz.idioma, voz_natural: $('naturalVoice').value, oido: $('ear').value || config.voz.oido,
         velocidad: Number($('rate').value), volumen: Number($('volume').value),
       },
       sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked },
       ollama: {
         modelo: $('model').value.trim(), modelo_vision: $('visionModel').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
-        tiempo_inicio_s: Number($('ollamaTimeout').value),
+        tiempo_inicio_s: Number($('ollamaTimeout').value), ordenes_rapidas: $('quickOrders').checked,
       },
       interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked },
       webs, accesos_rapidos: shortcuts,
@@ -456,6 +458,8 @@
     stream_end: () => { streamBubble = null; },
     busy: (busy) => setBusy(busy),
     terminal: (command, output, status) => addTerminal(command, output, status),
+    agenda: () => renderAgenda(),
+    reminder: (text) => ask('⏰ Aviso', text, 'Entendido'),
     recorded: (steps, reason) => showRecorded(steps, reason),
     dictated: (text) => dictated(text),
     dictation_end: () => dictationEnded(),
@@ -562,6 +566,34 @@
     requestAnimationFrame(loop);
   }
 
+  // ---- Rutinas y recordatorios --------------------------------------------
+  async function agendaDone(result, message) {
+    if (!result.ok) { toast(result.error, true); return false; }
+    toast(message);
+    renderAgenda();
+    return true;
+  }
+  async function renderAgenda() {
+    const data = await api.agenda();
+    const empty = (text) => [el('p', { className: 'muted', textContent: text })];
+    const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+    const routines = data.rutinas.map((r) => el('div', { className: 'macro glass' },
+      el('b', { textContent: r.hora ? `${r.nombre} · cada día a las ${r.hora}` : r.nombre }),
+      el('p', { textContent: r.instrucciones }),
+      el('div', { className: 'buttons' },
+        button('▶ Hacer ahora', () => { show('home'); api.run_routine(r.nombre); }, 'primary'),
+        button('Editar', () => { $('routineName').value = r.nombre; $('routineSteps').value = r.instrucciones; $('routineTime').value = r.hora; }),
+        button('Eliminar', async () => {
+          if (await ask('Eliminar rutina', `¿Elimino la rutina «${r.nombre}»?`, 'Eliminar')) agendaDone(await api.delete_routine(r.nombre), 'Rutina eliminada.');
+        }, 'danger'))));
+    $('routines').replaceChildren(...(routines.length ? routines : empty('Aún no hay rutinas.')));
+    const reminders = data.recordatorios.map((r) => el('div', { className: 'macro glass' },
+      el('b', { textContent: r.texto }),
+      el('p', { textContent: new Date(r.cuando).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) + (r.repetir ? ` · ${r.repetir}` : '') }),
+      button('Eliminar', async () => agendaDone(await api.delete_reminder(r.id), 'Recordatorio eliminado.'), 'danger')));
+    $('reminders').replaceChildren(...(reminders.length ? reminders : empty('No hay recordatorios pendientes.')));
+  }
+
   // ---- Navegación y botones ----------------------------------------------------
   function show(name) {
     const buttons = [...document.querySelectorAll('#nav button')];
@@ -572,6 +604,7 @@
     document.body.classList.remove('reveal');
     if (name === 'history') renderHistory();
     if (name === 'settings') fillSettings();
+    if (name === 'agenda') renderAgenda();
   }
   function showTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
@@ -587,6 +620,14 @@
       for (const b of $('filter').children) b.classList.toggle('active', b === e.target);
       renderHistory();
     });
+    $('routineForm').onsubmit = async (e) => {
+      e.preventDefault();
+      if (await agendaDone(await api.save_routine($('routineName').value, $('routineSteps').value, $('routineTime').value), 'Rutina guardada.')) e.target.reset();
+    };
+    $('reminderForm').onsubmit = async (e) => {
+      e.preventDefault();
+      if (await agendaDone(await api.add_reminder($('reminderText').value, $('reminderWhen').value), 'Recordatorio añadido.')) e.target.reset();
+    };
     $('composer').onsubmit = (e) => { e.preventDefault(); submitComposer(); };
     $('input').oninput = () => { if (dictating) { selectedWord = null; renderWords(); } };
     $('dictationDiscard').onclick = discardDictation;

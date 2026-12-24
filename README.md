@@ -171,6 +171,14 @@ Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un scri
 
 **Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
 
+### Rutinas, recordatorios y atajo
+
+- **Atajo global:** `Ctrl + Alt + N` hace que Nova escuche desde cualquier programa (se cambia en **Configuración → Voz**).
+- **Recordatorios:** «avísame en 20 minutos», «recuérdame mañana a las 9 entregar el trabajo», o en la sección **Rutinas y avisos**. Solo avisan con Nova abierta; los que venzan con ella cerrada se muestran al abrirla.
+- **Rutinas:** varias tareas con un nombre («crea una rutina modo estudio que…»), que puedes pedir o programar a una hora. Al pedírselo a la IA, te enseña lo que guardará. Lo delicado sigue pidiendo confirmación al ejecutarse.
+
+**Respuestas rápidas:** por defecto la IA decide todo, también «abre YouTube». Si tu equipo es lento, actívalas en **Configuración → IA local**. Si Ollama o el modelo no están, las órdenes básicas usan reglas fijas.
+
 ### Voz, idiomas y visión
 
 - **Voz natural (Piper) y oído mejorado (Whisper):** en **Configuración → Voz**, pulsa **Descargar** en cada uno. Se descargan una vez (voz ≈ 60–110 MB; oído ≈ 0,5 o 1,5 GB) y funcionan sin Internet. Whisper corre en el procesador: tarda unos segundos por frase según tu equipo.
@@ -191,7 +199,7 @@ La intro se puede saltar con un clic, `Esc` o `Intro`. En **Configuración → A
 
 ### Velocidad de las respuestas
 
-Las órdenes directas no usan la IA y responden al momento. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 5,6–7,4 s a 2,1–4,1 s (dos mediciones; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
+Con «Respuestas rápidas» activadas (o sin IA disponible), las órdenes cortas responden al momento; si no, pasan por el modelo. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 5,6–7,4 s a 2,1–4,1 s (dos mediciones; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
 
 ## Configuración
 
@@ -199,8 +207,8 @@ Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `a
 
 | Sección | Claves principales |
 |---|---|
-| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s` |
-| `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
+| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `ordenes_rapidas` |
+| `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen`, `atajo` |
 | `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
 | `interfaz` | `intro`, `animaciones`, `tutorial_visto` |
 | `aplicaciones` | `nombre`, `alias`, `rutas` (admiten `%VARIABLES%` y `*`), `proceso`, `argumentos` |
@@ -316,6 +324,8 @@ jarvis-local/
 │   ├── rules.py             Órdenes directas en español
 │   ├── agent.py             El agente: herramientas y bucle
 │   ├── files.py             Archivos, permisos y deshacer
+│   ├── agenda.py            Recordatorios y rutinas
+│   ├── hotkey.py            Atajo de teclado global
 │   ├── ollama_client.py     API local y arranque o parada del servidor
 │   ├── voice.py             Micrófono, Vosk y pyttsx3
 │   ├── actions.py           Aplicaciones, webs, volumen, capturas, ventanas

@@ -191,7 +191,55 @@ class AgentTests(Folders):
         self.assertEqual([m["role"] for m in sent[1:4]], ["user", "assistant", "tool"])
         self.assertNotIn("[Herramientas", str(sent))
 
+    def quick(self):
+        data = self.assistant.config.snapshot()
+        data["ollama"]["ordenes_rapidas"] = True
+        self.assistant.config.save(data)
+
+    def test_by_default_the_model_decides_even_simple_orders(self):
+        self.fake.replies = [[("abrir", {"que": "youtube"})], "Abierto."]
+        self.say("abre youtube")
+        self.assertEqual(len(self.chats()), 2)
+        self.assertEqual(self.actions.calls, [("open_url", "https://www.youtube.com")])
+
+    def test_without_the_model_the_fixed_rules_still_answer(self):
+        self.fake.models = []
+        self.say("abre youtube")
+        self.assertEqual(self.actions.calls, [("open_url", "https://www.youtube.com")])
+        self.assertEqual(self.chats(), [])
+
+    def test_renaming_the_folder_is_not_renaming_the_file_inside(self):
+        self.do("write", "cocina/ejecutador.py", "", "x = 1")
+        self.fake.replies = [[("mover", {"origen": "cocina/ejecutador.py", "destino": "Agua"})],
+                             [("mover", {"origen": "cocina", "destino": "Agua"})], "Hecho."]
+        self.say("edita la carpeta en mi escritorio llamada cocina y adentro haya un script de py llamado "
+                 "ejecutador,y ponle el nombre de Agua")
+        self.assertEqual((self.desk / "Agua" / "ejecutador.py").read_text(), "x = 1")
+
+    def test_but_a_file_can_be_renamed_when_asked(self):
+        self.do("write", "cocina/a.py", "", "x = 1")
+        self.fake.replies = [[("mover", {"origen": "cocina/a.py", "destino": "b.py"})], "Hecho."]
+        self.say("cambia el nombre del archivo a de la carpeta cocina por b")
+        self.assertTrue((self.desk / "cocina" / "b.py").is_file())
+
+    def test_reminders_and_routines(self):
+        self.fake.replies = [[("crear_recordatorio", {"texto": "sacar la pizza", "minutos": 20})], "Vale."]
+        self.say("avísame en veinte minutos para sacar la pizza")
+        self.assertEqual(self.assistant.agenda.snapshot()["recordatorios"][0]["texto"], "sacar la pizza")
+        self.answer = True
+        self.fake.replies = [[("guardar_rutina", {"nombre": "modo estudio", "instrucciones": "abre youtube",
+                                                  "hora": "17:00"})], "Guardada."]
+        self.say("crea una rutina modo estudio que abra youtube a las cinco de la tarde")
+        self.assertIn("abre youtube", self.asked[0])
+        self.fake.replies = [[("abrir", {"que": "youtube"})], "Hecho."]
+        before = len(self.assistant.history.entries())
+        self.assistant.run_routine("Modo Estudio")
+        self.assertTrue(wait_until(lambda: len(self.assistant.history.entries()) > before))
+        self.assertEqual(self.actions.calls[-1], ("open_url", "https://www.youtube.com"))
+        self.assertIn("Rutina «modo estudio»", self.chats()[-1]["messages"][0]["content"])
+
     def test_compound_orders_are_thought_and_simple_ones_instant(self):
+        self.quick()
         self.say("abre youtube")
         self.assertEqual(self.chats(), [])
         self.fake.replies = [[("abrir", {"que": "youtube"}), ("volumen", {"accion": "poner", "valor": 20})], "Ya."]
