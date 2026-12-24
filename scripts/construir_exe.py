@@ -48,7 +48,9 @@ def main() -> int:
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
         "--name", "NovaAI", "--icon", str(icon), "--paths", str(ROOT), "--specpath", str(build),
         "--distpath", str(ROOT / "dist"), "--workpath", str(build),
-        "--collect-all", "vosk", "--collect-all", "webview", "--collect-submodules", "nova",
+        "--collect-all", "vosk", "--collect-all", "webview",
+        "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "piper_tts",
+        "--collect-all", "onnxruntime", "--collect-submodules", "nova",
         "--add-data", f"{ROOT / 'nova' / 'ui' / 'web'};nova/ui/web",
     ]
     for module in ("main", "pyttsx3.drivers", "pyttsx3.drivers.sapi5", "comtypes.stream", "pycaw.pycaw"):

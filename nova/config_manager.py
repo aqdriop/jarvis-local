@@ -29,6 +29,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "ollama": {
         "url": "http://localhost:11434",
         "modelo": "qwen2.5:1.5b",
+        "modelo_vision": "qwen2.5vl:3b",
         "ruta": "",
         "tiempo_inicio_s": 30,
         "confirmar_acciones_ia": True,
@@ -43,6 +44,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "voz_tts": "",
         "velocidad": 180,
         "volumen": 0.9,
+        "idioma": "es",
+        "oido": "small",  # modelo de Whisper; si no está descargado se usa Vosk
+        "voz_natural": "es_ES-davefx-medium",  # voz de Piper; "" o sin descargar: la de Windows
     },
     "sistema": {
         "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",
@@ -207,6 +211,12 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("voz.velocidad debe estar entre 80 y 350.")
     if not _number(voz.get("volumen"), 0, 1):
         errors.append("voz.volumen debe estar entre 0 y 1.")
+    if voz.get("idioma") not in ("es", "en", "de", "fr"):
+        errors.append("voz.idioma debe ser es, en, de o fr.")
+    if not isinstance(voz.get("voz_natural"), str) or voz.get("oido") not in ("small", "medium"):
+        errors.append("voz.voz_natural u oido no son válidos.")
+    if not isinstance(cfg["ollama"].get("modelo_vision"), str):
+        errors.append("ollama.modelo_vision debe ser texto.")
     for section, key in (("ollama", "confirmar_acciones_ia"), ("voz", "escucha_continua"),
                          ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre"),
                          ("interfaz", "intro"), ("interfaz", "animaciones"),

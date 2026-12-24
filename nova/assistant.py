@@ -7,7 +7,7 @@ import re
 import threading
 from datetime import datetime
 
-from . import files, ollama_client
+from . import files, natural, ollama_client
 from .actions import ActionError, SystemActions
 from .agent import Agent
 from .config_manager import PROJECT_DIR, ConfigManager
@@ -200,6 +200,28 @@ class Assistant:
 
     def cancel_pull(self) -> None:
         self._pull_cancel.set()
+
+    def download_natural(self, kind: str, name: str) -> None:
+        """Descarga una voz natural («voz») o el oído mejorado («oido»)."""
+        self._pull_cancel.set()
+        self._pull_cancel = cancel = threading.Event()
+
+        def task() -> None:
+            what = "la voz" if kind == "voz" else "el oído mejorado"
+            try:
+                download = natural.download_voice if kind == "voz" else natural.download_ear
+                download(name, lambda text: self.events.emit("download", text), cancel)
+                self.events.emit("download", "Descarga completada")
+                self.record(f"Descargar {what} {name}", "Descargado.", "ok", "interfaz")
+                if self.listener:
+                    self.listener.reload()
+            except natural.DownloadCancelled:
+                self.events.emit("download", "Descarga cancelada")
+            except Exception as exc:  # red, disco o librería
+                self.events.emit("download", "Error en la descarga")
+                self.log(f"No se pudo descargar {what}: {exc}", "error")
+
+        threading.Thread(target=task, daemon=True, name="descarga-voz").start()
 
     def _monitor(self) -> None:
         previous = None
@@ -449,8 +471,8 @@ class Assistant:
         words = normalize(text).split()
         if intent.action == "clarify":
             return bool(intent.pending) or intent.target.startswith(("Por seguridad", "De acuerdo"))
-        if intent.action not in INSTANT:
-            return False
+        if intent.action not in INSTANT or self.config.section("voz")["idioma"] != "es":
+            return False  # en otros idiomas decide la IA
         if intent.action in ("search_youtube", "search_google", "run_macro"):
             return True
         return len(words) <= 8 and not re.search(r"\b(?:y|luego|despues|tambien)\b|,", normalize(text) + text)

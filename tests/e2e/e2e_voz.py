@@ -3,14 +3,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
 
 from common import ROOT, check, finish, note
 
+from nova import natural
 from nova.config_manager import ConfigManager
-from nova.rules import RuleEngine
+from nova.rules import RuleEngine, normalize
 from nova.voice import Transcriber, VoiceListener, split_wake_word
 
 work = Path(tempfile.mkdtemp(prefix="voz "))
@@ -180,4 +182,34 @@ def dictation():
 check("micrófono real: dictado con pausas", dictation)
 for attempt in (1, 2, 3):
     check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop)
+
+def natural_round_trip(language, voice, phrase, expected):
+    def run():
+        natural.download_voice(voice, lambda text: None, threading.Event())
+        natural.download_ear("small", lambda text: None, threading.Event())
+        assert natural.has_voice(voice) and natural.has_ear("small")
+        chunks = list(natural.synthesize(voice, phrase, 1.0, 1.0))
+        path = work / f"natural_{language}.wav"
+        with wave.open(str(path), "wb") as out:
+            out.setparams((1, 2, chunks[0][0], 0, "NONE", "NONE"))
+            out.writeframes(b"".join(data for _, data in chunks))
+        start = time.monotonic()
+        heard = whisper.transcribe(pcm(path), "small", language)
+        missing = [w for w in expected if w not in normalize(heard)]
+        assert not missing, heard
+        return f"{time.monotonic() - start:.1f}s {heard!r}"
+
+    return run
+
+
+whisper = natural.Whisper()
+for language, voice, phrase, expected in (
+        ("es", "es_ES-davefx-medium", "Crea una carpeta en mi escritorio llamada cocina.",
+         ["carpeta", "escritorio", "cocina"]),
+        ("es", "es_MX-claude-high", "Nova, abre YouTube y sube el volumen.", ["youtube", "volumen"]),
+        ("en", "en_US-lessac-medium", "What is the weather like in London today?", ["weather", "london"]),
+        ("de", "de_DE-thorsten-medium", "Öffne bitte den Ordner mit meinen Fotos.", ["ordner", "fotos"]),
+        ("fr", "fr_FR-siwis-medium", "Quelle heure est-il maintenant à Paris ?", ["heure", "paris"])):
+    check(f"voz natural y oído: {voice}", natural_round_trip(language, voice, phrase, expected))
+
 finish("e2e-voz")

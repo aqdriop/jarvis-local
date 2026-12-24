@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import __version__, dictation, ollama_client
+from .. import __version__, dictation, natural, ollama_client
 from ..assistant import Assistant
 from ..config_manager import PROJECT_DIR, ConfigError
 from ..events import EventBus
@@ -41,8 +41,8 @@ VOICE_TEXT = {
 EDITABLE = {
     "archivos": {"permiso_protegidas"},
     "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
-            "velocidad", "volumen", "escucha_continua", "respuesta_hablada"},
-    "ollama": {"modelo", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
+            "velocidad", "volumen", "escucha_continua", "respuesta_hablada", "idioma", "oido", "voz_natural"},
+    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
     "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
     "interfaz": {"intro", "animaciones", "tutorial_visto"},
 }
@@ -351,6 +351,15 @@ class Api:
         """La página solo llama aquí después de que el usuario confirme."""
         if str(model).strip():
             self._assistant.pull_model(str(model).strip())
+
+    def natural_options(self) -> dict:
+        return {"languages": natural.LANGUAGES,
+                "voices": [[v, name, natural.has_voice(v)] for v, name in natural.VOICES.items()],
+                "ears": [[s, name, natural.has_ear(s)] for s, name in natural.EARS.items()]}
+
+    def download_natural(self, kind: str, name: str) -> None:
+        """La página solo llama aquí cuando el usuario pulsa «Descargar»."""
+        self._assistant.download_natural(str(kind), str(name))
 
     def cancel_pull(self) -> None:
         self._assistant.cancel_pull()

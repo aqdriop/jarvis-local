@@ -171,6 +171,14 @@ Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un scri
 
 **Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
 
+### Voz, idiomas y visión
+
+- **Voz natural (Piper) y oído mejorado (Whisper):** en **Configuración → Voz**, pulsa **Descargar** en cada uno. Se descargan una vez (voz ≈ 60–110 MB; oído ≈ 0,5 o 1,5 GB) y funcionan sin Internet. Whisper corre en el procesador: tarda unos segundos por frase según tu equipo.
+- **Idiomas:** español, inglés, alemán y francés para hablar y responder. Fuera del español hace falta el oído mejorado; la interfaz sigue en español.
+- **Visión:** en **Configuración → IA local**, **Descargar visión** (`qwen2.5vl:3b`, unos 3 GB). Después pregunta «¿qué hay en mi pantalla?».
+
+Piper (`piper-tts`) tiene licencia GPL-3.0; tenlo en cuenta si vas a distribuir Nova.
+
 ### Elegir el modelo de IA
 
 En **Configuración → IA local** hay tres botones: `qwen2.5:1.5b` (1 GB, cualquier equipo), `qwen2.5:3b` (2 GB) y `qwen2.5:7b` (4,7 GB, recomendado con una gráfica de 8 GB). Si no está descargado, Nova ofrece descargarlo. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.

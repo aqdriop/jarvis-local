@@ -28,8 +28,8 @@ window.NovaDemo = (() => {
   const config = {
     archivos: { permiso_protegidas: 'preguntar' },
     interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
-    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:1.5b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
-    voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9 },
+    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:1.5b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
+    voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9, idioma: 'es', oido: 'small', voz_natural: 'es_ES-davefx-medium' },
     sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true },
     aplicaciones: { vscode: { nombre: 'VS Code', alias: ['vs code'], rutas: ['Code.exe'], proceso: 'Code.exe' } },
     webs: { youtube: { nombre: 'YouTube', alias: ['youtube'], url: 'https://www.youtube.com' } },
@@ -88,12 +88,17 @@ window.NovaDemo = (() => {
       for (const [k, v] of Object.entries(changes)) config[k] = ['webs', 'accesos_rapidos'].includes(k) ? v : { ...config[k], ...v };
       return { ok: true, config: structuredClone(config) };
     },
+    natural_options: async () => ({
+      languages: { es: 'español', en: 'inglés', de: 'alemán', fr: 'francés' },
+      voices: [['es_ES-davefx-medium', 'David (España)', false], ['en_US-lessac-medium', 'Lessac (EE. UU.)', false]],
+      ears: [['small', 'Bueno (≈0,5 GB)', false], ['medium', 'Muy bueno y más lento (≈1,5 GB)', false]],
+    }),
     clear_history: async () => [], browse: async () => '',
   };
   for (const name of ['save_app', 'delete_app', 'save_macro', 'delete_macro', 'capture_point', 'capture_corner', 'import_image']) {
     api[name] = async () => ({ ok: false, error: 'No disponible en la vista previa.' });
   }
-  for (const name of ['refresh_devices', 'refresh_models', 'pull_model', 'cancel_pull', 'reconnect_ollama', 'test_voice']) api[name] = async () => {};
+  for (const name of ['refresh_devices', 'refresh_models', 'pull_model', 'cancel_pull', 'reconnect_ollama', 'download_natural', 'test_voice']) api[name] = async () => {};
   const at = Number(new URLSearchParams(location.search).get('at') || 0);
   return { active, api, introOptions: { at } };
 })();

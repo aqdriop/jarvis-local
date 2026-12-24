@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from . import natural
 from .config_manager import FROZEN, ConfigManager, expand_path
 from .rules import normalize
 
@@ -174,6 +175,7 @@ class VoiceListener:
         self._dictate = threading.Event()
         self._dictated = False  # hay un dictado abierto del que aún no se ha avisado el final
         self.transcriber = Transcriber()
+        self.whisper = natural.Whisper()
         self._once = threading.Event()
         self._continuous = threading.Event()
         self._reload = threading.Event()
@@ -270,12 +272,31 @@ class VoiceListener:
         self.on_state("aviso", f"El micrófono «{name}» no está disponible; uso el predeterminado.")
         return None
 
+    def _hear(self, audio) -> str:
+        """Con Whisper si está descargado; si no, Vosk (solo español)."""
+        voz = self.config.section("voz")
+        data = audio.get_raw_data(convert_rate=16000, convert_width=2)
+        if natural.has_ear(voz["oido"]):
+            try:
+                return self.whisper.transcribe(data, voz["oido"], voz["idioma"])
+            except Exception as exc:
+                self.on_state("aviso", f"El oído mejorado ha fallado; uso el básico. {exc}")
+        return self.transcriber.transcribe(data) if self.transcriber._model else ""
+
     def _session(self) -> None:
         """Mantiene el micrófono abierto mientras haya algo que escuchar."""
         voz = self.config.section("voz")
         self._reload.clear()
         self.on_state("procesando", "Cargando el modelo de voz…")
-        self.transcriber.load(voz["ruta_modelo_vosk"])
+        if natural.has_ear(voz["oido"]):
+            try:
+                self.transcriber.load(voz["ruta_modelo_vosk"])
+            except VoiceError:
+                pass  # con Whisper no hace falta
+        else:
+            if voz["idioma"] != "es":
+                raise VoiceError("Para escuchar en otro idioma descarga el oído mejorado en Configuración → Voz.")
+            self.transcriber.load(voz["ruta_modelo_vosk"])
         try:
             import speech_recognition as sr
         except ImportError as exc:
@@ -320,13 +341,13 @@ class VoiceListener:
                     continue
                 if dictating:
                     announced = None
-                    text = self.transcriber.transcribe(audio.get_raw_data(convert_rate=16000, convert_width=2))
+                    text = self._hear(audio)
                     if text and self._dictated:
                         self.on_dictation(text)
                     continue
                 self.on_state("procesando", "")
                 announced = None
-                text = self.transcriber.transcribe(audio.get_raw_data(convert_rate=16000, convert_width=2))
+                text = self._hear(audio)
                 if self._once.is_set():
                     self._once.clear()
                     if text:
@@ -413,8 +434,11 @@ class Speaker:
             if item is None:
                 return
             generation, text = item
+            engine = None
             try:
-                if pyttsx3 is None:
+                if generation is not None and generation == self._generation and self._natural(generation, text):
+                    pass
+                elif pyttsx3 is None:
                     if generation is None:
                         self.on_voices([])
                 elif generation is None:
@@ -422,6 +446,7 @@ class Speaker:
                     self.on_voices([(v.id, v.name) for v in engine.getProperty("voices")])
                 elif generation == self._generation:
                     self._speak(pyttsx3, generation, text)
+
             except Exception as exc:
                 self.on_warning(f"No se pudo reproducir la voz: {exc}")
             finally:
@@ -431,6 +456,36 @@ class Speaker:
                     self.ended_at = time.monotonic()
                     if self._items.empty():
                         self.speaking.clear()
+
+    def _natural(self, generation: int, text: str) -> bool:
+        """Habla con la voz de Piper elegida. False: usar la voz de Windows."""
+        voz = self.config.section("voz")
+        voice = natural.choose_voice(voz["voz_natural"], voz["idioma"])
+        if not voice:
+            return False
+        audio = stream = None
+        try:
+            import pyaudio
+
+            if not has_output_device():
+                return False
+            audio = pyaudio.PyAudio()
+            for rate, data in natural.synthesize(voice, text, voz["velocidad"] / 180, voz["volumen"]):
+                if stream is None:
+                    stream = audio.open(format=pyaudio.paInt16, channels=1, rate=rate, output=True)
+                for start in range(0, len(data), 4096):
+                    if generation != self._generation:
+                        return True
+                    stream.write(data[start:start + 4096])
+            return True
+        except Exception as exc:
+            self.on_warning(f"La voz natural ha fallado; uso la de Windows. {exc}")
+            return False
+        finally:
+            if stream:
+                stream.close()
+            if audio:
+                audio.terminate()
 
     def _speak(self, pyttsx3, generation: int, text: str) -> None:
         if not has_output_device():  # sin salida de audio, SAPI no termina nunca

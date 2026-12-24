@@ -10,6 +10,7 @@
   "ollama": {
     "url": "http://localhost:11434",
     "modelo": "qwen2.5:1.5b",
+    "modelo_vision": "qwen2.5vl:3b",
     "ruta": "",
     "tiempo_inicio_s": 30,
     "confirmar_acciones_ia": true
@@ -29,7 +30,10 @@
     "respuesta_hablada": true,
     "voz_tts": "",
     "velocidad": 180,
-    "volumen": 0.9
+    "volumen": 0.9,
+    "idioma": "es",
+    "oido": "small",
+    "voz_natural": "es_ES-davefx-medium"
   },
   "sistema": {
     "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",

@@ -310,7 +310,7 @@
     const values = {
       vosk: voz.ruta_modelo_vosk, wake: voz.palabra_clave, variants: voz.variantes_palabra_clave.join(', '),
       rate: voz.velocidad, volume: voz.volumen, captures: sistema.carpeta_capturas, step: sistema.paso_volumen,
-      model: ollama.modelo, ollamaPath: ollama.ruta, ollamaUrl: ollama.url, ollamaTimeout: ollama.tiempo_inicio_s,
+      model: ollama.modelo, visionModel: ollama.modelo_vision, ollamaPath: ollama.ruta, ollamaUrl: ollama.url, ollamaTimeout: ollama.tiempo_inicio_s,
     };
     for (const [id, value] of Object.entries(values)) $(id).value = value;
     $('confirmClose').checked = sistema.confirmar_cierre;
@@ -318,11 +318,34 @@
     $('animSwitch').checked = interfaz.animaciones;
     $('protectedMode').value = config.archivos.permiso_protegidas;
     showSliders();
+    fillNatural();
     $('webRows').replaceChildren(...Object.entries(config.webs).map(([key, web]) =>
       webRow(key, web.nombre, web.alias.join(', '), web.url)));
     $('shortcutRows').replaceChildren(...config.accesos_rapidos.map((s) => shortcutRow(s.etiqueta, s.tipo, s.destino)));
     fillChoice('appChoice', config.aplicaciones, loadApp);
     fillChoice('macroChoice', config.macros, loadMacro);
+  }
+  async function fillNatural() {
+    const found = await api.natural_options();
+    const { idioma, voz_natural: voice, oido } = config.voz;
+    const mark = (name, ready) => `${name}${ready ? ' ✔ descargado' : ''}`;
+    const list = (id, items, value) => {
+      $(id).replaceChildren(...items.map(([v, name]) => el('option', { value: v, textContent: name })));
+      $(id).value = value;
+    };
+    const voicesFor = (language, chosen) => {
+      const items = found.voices.filter(([v]) => v.startsWith(language)).map(([v, name, ready]) => [v, mark(name, ready)]);
+      list('naturalVoice', [['', 'Ninguna (voz de Windows)'], ...items],
+        chosen && !chosen.startsWith(language) ? items[0][0] : chosen);
+    };
+    list('language', Object.entries(found.languages), idioma);
+    list('ear', found.ears.map(([v, name, ready]) => [v, mark(name, ready)]), oido);
+    voicesFor(idioma, voice);
+    $('language').onchange = () => voicesFor($('language').value, voice || 'x');
+  }
+  async function download(kind, id) {
+    if (!$(id).value) return toast('Elige primero una voz natural.', true);
+    if (await save()) api.download_natural(kind, $(id).value);
   }
   function showSliders() {
     $('rateOut').textContent = $('rate').value;
@@ -396,11 +419,12 @@
         microfono: $('mic').value === DEFAULT_MIC ? '' : $('mic').value,
         ruta_modelo_vosk: $('vosk').value.trim(), palabra_clave: $('wake').value.trim().toLowerCase(),
         variantes_palabra_clave: split($('variants').value, ','), voz_tts: $('voice').value,
+        idioma: $('language').value || config.voz.idioma, voz_natural: $('naturalVoice').value, oido: $('ear').value || config.voz.oido,
         velocidad: Number($('rate').value), volumen: Number($('volume').value),
       },
       sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked },
       ollama: {
-        modelo: $('model').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
+        modelo: $('model').value.trim(), modelo_vision: $('visionModel').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
         tiempo_inicio_s: Number($('ollamaTimeout').value),
       },
       interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked },
@@ -460,6 +484,10 @@
         (has ? '' : ` Falta «${selected}»: usa «Descargar modelo…».`);
     },
     pull: (text) => { $('pullStatus').textContent = text; },
+    download: (text) => {
+      $('downloadStatus').textContent = text;
+      if (text === 'Descarga completada') { toast(text); fillNatural(); }
+    },
     microphones: (names) => { microphones = names; const v = config.voz.microfono; options($('mic'), [DEFAULT_MIC, ...new Set([...names, v].filter(Boolean))], v || DEFAULT_MIC); },
     voices: (list) => {
       voices = list;
@@ -604,6 +632,12 @@
     $('rate').oninput = $('volume').oninput = showSliders;
     $('save').onclick = save;
     $('testVoice').onclick = async (e) => { e.preventDefault(); if (await save()) api.test_voice(); };
+    $('getVoice').onclick = () => download('voz', 'naturalVoice');
+    $('getEar').onclick = () => download('oido', 'ear');
+    $('pullVision').onclick = async () => {
+      const model = $('visionModel').value.trim();
+      if (model && await ask('Descargar modelo de visión', `Se descargará «${model}» con Ollama (varios GB). ¿Continuar?`, 'Descargar')) api.pull_model(model);
+    };
     $('pull').onclick = () => downloadModel($('model').value.trim());
     $('appChoice').onchange = (e) => loadApp(e.target.value);
     $('saveApp').onclick = async () => {
