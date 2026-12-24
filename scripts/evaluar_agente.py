@@ -70,7 +70,8 @@ def main(model: str) -> int:
     AGENDA, MEMORY = assistant.agenda.snapshot, assistant.memory.facts
     STYLE = lambda: config.section("ollama")["estilo"]  # noqa: E731
     scenarios = list(SCENARIOS)
-    if os.environ.get("NOVA_VISION"):
+    if os.environ.get("NOVA_VISION"):  # aparte: con los dos modelos cargados la máquina de pruebas se colgó
+        scenarios = []
         from PIL import Image, ImageDraw, ImageFont
 
         picture = Image.new("RGB", (800, 400), "white")
