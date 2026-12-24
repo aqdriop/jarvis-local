@@ -122,7 +122,7 @@ def ui():
         wait_js("!document.getElementById('tour').hidden", 30)
         time.sleep(2.5)
         shot("tutorial")
-        for number in range(2, 15):
+        for number in range(2, js("window.NovaTour.steps") + 1):
             js("document.getElementById('tourNext').click()")
             time.sleep(1.2)
             if number in (4, 8):
