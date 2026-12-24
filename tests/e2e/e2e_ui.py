@@ -113,6 +113,42 @@ def ui():
         finally:
             diana.close()
 
+    def tutorial_and_dictation():
+        """Tutorial en el primer arranque y dictado desde el botón del micrófono."""
+        wait_js("!document.getElementById('tour').hidden", 30)
+        time.sleep(2.5)
+        shot("tutorial")
+        for number in range(2, 13):
+            js("document.getElementById('tourNext').click()")
+            time.sleep(1.2)
+            if number in (4, 8):
+                shot(f"tutorial-{number}")
+        results["tutorial"] = js("document.getElementById('tourCount').textContent")
+        js("document.getElementById('tourNext').click()")
+        wait_js("document.getElementById('tour').hidden")
+        deadline = time.monotonic() + 10
+        while not assistant.config.section("interfaz")["tutorial_visto"] and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert assistant.config.section("interfaz")["tutorial_visto"]
+        js("document.getElementById('orb').click()")
+        wait_js("document.getElementById('orb').dataset.state === 'dictando'", 60)
+        for phrase in ("qué hora", "es", "borra la última palabra", "es"):
+            events.emit("dictated", phrase)  # el audio real se prueba en e2e_voz
+            time.sleep(0.7)
+        time.sleep(8)
+        results["dictado"] = js("document.getElementById('input').value")
+        assert results["dictado"] == "qué hora es", results
+        assert not any(e["comando"] == "qué hora es" for e in assistant.history.entries(20))
+        shot("dictado")
+        js("document.getElementById('orb').click()")
+        wait_js("document.getElementById('dictation').hidden && !document.getElementById('input').value", 30)
+        time.sleep(2)
+        assert any(e["comando"] == "qué hora es" for e in assistant.history.entries(20))
+        js("window.nova.show('updates')")
+        time.sleep(1)
+        shot("actualizaciones")
+        js("window.nova.show('home')")
+
     def drive():
         try:
             window.events.loaded.wait(30)
@@ -130,6 +166,7 @@ def ui():
             wait_js("document.getElementById('intro').classList.contains('titled')", 90)
             shot("intro-espacio")
             wait_js("document.getElementById('intro').hidden", 90)
+            tutorial_and_dictation()
             time.sleep(2)
             for text in ("ayuda", "qué hora es", "toma una captura", "¿Qué es un agujero negro?"):
                 send(text)

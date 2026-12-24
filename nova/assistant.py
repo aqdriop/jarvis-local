@@ -84,6 +84,8 @@ class Assistant:
                 config, lambda text: self.submit(text, "voz"),
                 lambda state, detail: events.emit("voice", state, detail),
                 self._is_speaking, lambda: self.speaker.ended_at,
+                on_dictation=lambda text: events.emit("dictated", text),
+                on_dictation_end=lambda: events.emit("dictation_end"),
             )
         self._worker_thread = threading.Thread(target=self._worker, daemon=True, name="asistente")
         self._worker_thread.start()
@@ -275,6 +277,7 @@ class Assistant:
             self.speaker.stop()
         if self.listener:
             self.listener.cancel_once()
+            self.listener.set_dictation(False)
 
     def _worker(self) -> None:
         while not self._closing.is_set():

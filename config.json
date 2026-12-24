@@ -1,7 +1,8 @@
 {
   "interfaz": {
     "intro": true,
-    "animaciones": true
+    "animaciones": true,
+    "tutorial_visto": false
   },
   "ollama": {
     "url": "http://localhost:11434",

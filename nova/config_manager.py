@@ -22,7 +22,7 @@ CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "interfaz": {"intro": True, "animaciones": True},
+    "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False},
     "ollama": {
         "url": "http://localhost:11434",
         "modelo": "qwen2.5:1.5b",
@@ -204,7 +204,8 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("voz.volumen debe estar entre 0 y 1.")
     for section, key in (("ollama", "confirmar_acciones_ia"), ("voz", "escucha_continua"),
                          ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre"),
-                         ("interfaz", "intro"), ("interfaz", "animaciones")):
+                         ("interfaz", "intro"), ("interfaz", "animaciones"),
+                         ("interfaz", "tutorial_visto")):
         if not isinstance(cfg[section].get(key), bool):
             errors.append(f"{section}.{key} debe ser true o false.")
     if not isinstance(sistema.get("carpeta_capturas"), str) or not sistema["carpeta_capturas"].strip():

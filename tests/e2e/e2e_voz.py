@@ -143,6 +143,41 @@ def listener_loop():
     return heard
 
 
+def dictation():
+    """Palabras sueltas con pausas largas: se acumulan y no se ejecuta nada."""
+    import winsound
+
+    data = config.snapshot()
+    data["voz"].update(ruta_modelo_vosk=str(model_dir), microfono="", escucha_continua=False)
+    config.save(data)
+    heard, commands, ends, states = [], [], [], []
+    listener = VoiceListener(config, commands.append, lambda s, d: states.append((s, d)), lambda: False, lambda: 0.0,
+                             on_dictation=heard.append, on_dictation_end=lambda: ends.append(time.monotonic()))
+    listener.set_dictation(True)
+    for _ in range(100):
+        if states and states[-1][0] == "dictando":
+            break
+        time.sleep(0.2)
+    time.sleep(1)
+    for word in ("hola", "amigo", "cómo estás"):
+        winsound.PlaySound(str(synthesize(word, 0.3, "es_ES-davefx-medium")), winsound.SND_FILENAME)
+        time.sleep(9)  # más que cualquier límite del modo de una sola orden
+    still_open = not ends
+    # Se envía nada más terminar de hablar: la última frase no se puede perder.
+    winsound.PlaySound(str(synthesize("hasta luego", 0.1, "es_ES-davefx-medium")), winsound.SND_FILENAME)
+    listener.set_dictation(False)
+    stopped = time.monotonic()
+    while not ends and time.monotonic() < stopped + 15:
+        time.sleep(0.1)
+    listener.close()
+    text = " ".join(heard)
+    note(f"   dictado oído: {heard}; fin tras {ends[0] - stopped if ends else None}s")
+    assert still_open and len(ends) == 1 and not commands, (heard, ends, commands, states)
+    assert len(heard) >= 3 and "amigo" in text and "luego" in text, heard
+    return f"{heard}"
+
+
+check("micrófono real: dictado con pausas", dictation)
 for attempt in (1, 2, 3):
     check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop)
 finish("e2e-voz")

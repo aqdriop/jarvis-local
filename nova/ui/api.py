@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import __version__, ollama_client
+from .. import __version__, dictation, ollama_client
 from ..assistant import Assistant
 from ..config_manager import PROJECT_DIR, ConfigError
 from ..events import EventBus
@@ -32,6 +32,7 @@ OLLAMA_LOOK = {
 VOICE_TEXT = {
     "inactivo": "Micrófono inactivo",
     "escuchando": "Te escucho…",
+    "dictando": "Dictando…",
     "esperando": "Di «{palabra}»",
     "procesando": "Procesando…",
     "error": "Error de micrófono",
@@ -42,7 +43,7 @@ EDITABLE = {
             "velocidad", "volumen", "escucha_continua", "respuesta_hablada"},
     "ollama": {"modelo", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
     "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
-    "interfaz": {"intro", "animaciones"},
+    "interfaz": {"intro", "animaciones", "tutorial_visto"},
 }
 
 
@@ -135,10 +136,22 @@ class Api:
     def submit(self, text: str) -> None:
         self._assistant.submit(str(text)[:2000])
 
-    def listen(self) -> None:
+    def start_dictation(self) -> dict:
         self._assistant.hush()
+        if not self._assistant.listener:
+            return _fail("El micrófono no está disponible.")
+        self._assistant.listener.set_dictation(True)
+        return {"ok": True}
+
+    def stop_dictation(self) -> None:
+        """Deja de escuchar; «dictation_end» llega cuando ya no quedan palabras pendientes."""
         if self._assistant.listener:
-            self._assistant.listener.listen_once()
+            self._assistant.listener.set_dictation(False)
+        else:
+            self._events.emit("dictation_end")
+
+    def dictate(self, text: str, heard: str, selected: int | None = None) -> dict:
+        return dictation.apply(str(text), str(heard), None if selected is None else int(selected))
 
     def cancel(self) -> None:
         self._assistant.cancel_all()

@@ -3,7 +3,8 @@
 Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
 
 - Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
-- Chat por texto y voz, botón **Escuchar** y escucha continua opcional con la palabra «Nova».
+- Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
+- Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
 - Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
 - Preguntas abiertas con un modelo local de Ollama (`qwen2.5:1.5b` por defecto).
 - Macros declarativas, accesos rápidos, configuración editable e historial.
@@ -152,7 +153,16 @@ El lanzador `pyw main.pyw` usa el Python global, no el entorno virtual; solo sir
 
 Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides una acción, Nova la describe y pide confirmación.
 
-**Escuchar** graba una sola orden, sin palabra clave. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
+**Dictar** (el botón del micrófono) deja el micrófono abierto, sin límite de silencio, y no envía nada hasta que vuelves a pulsarlo o das a `Enter`. Para corregir:
+
+- Toca una palabra y di o escribe la buena, o pulsa su ✕.
+- Di «borra la última palabra», «borra la palabra X», «cambia X por Y», «selecciona la palabra X» o «borrar todo».
+
+El tutorial se puede saltar con `Esc` y repetir en **Configuración → Apariencia**.
+
+### Elegir el modelo de IA
+
+En **Configuración → IA local** hay tres botones: `qwen2.5:1.5b` (1 GB, cualquier equipo), `qwen2.5:3b` (2 GB) y `qwen2.5:7b` (4,7 GB, recomendado con una gráfica de 8 GB). Si no está descargado, Nova ofrece descargarlo. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
 
 **Parada de emergencia de macros:** lleva el ratón a una esquina de la pantalla.
 
@@ -173,7 +183,7 @@ Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `a
 | `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `confirmar_acciones_ia` |
 | `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
 | `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
-| `interfaz` | `intro`, `animaciones` |
+| `interfaz` | `intro`, `animaciones`, `tutorial_visto` |
 | `aplicaciones` | `nombre`, `alias`, `rutas` (admiten `%VARIABLES%` y `*`), `proceso`, `argumentos` |
 | `webs` | `nombre`, `alias`, `url` |
 | `accesos_rapidos` | `etiqueta`, `tipo` (`app` o `web`), `destino` |
@@ -321,7 +331,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 **Comprobado allí:**
 
 - Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
-- Instalación de `requirements.txt` y 72 pruebas unitarias.
+- Instalación de `requirements.txt` y 77 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
 - Grabación real de ratón y teclado y repetición con la ventana movida de sitio, también desde el botón.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
@@ -350,7 +360,7 @@ Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen
 
 ## Limitaciones conocidas
 
-- **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El botón **Escuchar** no depende de la palabra clave.
+- **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El dictado no depende de la palabra clave.
 - El modelo Vosk pequeño se equivoca con nombres propios e inglés. Añade como alias lo que veas transcrito.
 - `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
 - Nova no escucha mientras habla. Para interrumpirla, pulsa **Escuchar** o **Cancelar**.
@@ -377,7 +387,7 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | 6 | Poner una ruta de Ollama inexistente con Ollama cerrado | Error claro; «toma una captura» sigue funcionando |
 | 7 | Preguntar «¿Qué es la fotosíntesis?» | La respuesta aparece poco a poco |
 | 8 | Elegir un modelo no instalado | Instrucciones o descarga con confirmación |
-| 9 | Pulsar **Escuchar** y decir «sube el volumen» | Se transcribe y sube el volumen |
+| 9 | Pulsar el micrófono, decir «sube el volumen» y pulsarlo otra vez | Aparece el texto y, al enviar, sube el volumen |
 | 10 | Activar escucha continua y decir «Nova, qué hora es» | Responde; sin «Nova» no hace nada |
 | 11 | Desconectar o desactivar el micrófono | Error visible, sin cierre |
 | 12 | Cambiar voz, velocidad y volumen y pulsar **Probar** | Se oye el cambio |

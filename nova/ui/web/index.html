@@ -42,6 +42,7 @@
         <button data-view="quick"><em>⚡</em>Accesos y macros</button>
         <button data-view="settings"><em>⚙</em>Configuración</button>
         <button data-view="history"><em>◷</em>Historial</button>
+        <button data-view="updates"><em>✧</em>Actualizaciones</button>
       </nav>
       <div class="status">
         <div class="chip" id="ollamaChip" data-state="starting"><i></i><span>IA iniciando…</span></div>
@@ -57,6 +58,14 @@
           <header><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito.</p></header>
           <div id="chat" aria-live="polite"></div>
           <div class="suggestions" id="suggestions"></div>
+          <div id="dictation" class="glass" hidden>
+            <div class="dictation-head"><b><i></i> <span id="dictationState">Dictando</span></b>
+              <span id="dictationNote" class="muted"></span>
+              <button type="button" id="dictationDiscard" class="ghost">Descartar</button></div>
+            <div id="words"></div>
+            <small class="muted">Toca una palabra y di o escribe la buena. También: «borra la última palabra»,
+              «cambia casa por caza», «borrar todo». Para enviar: <kbd>Enter</kbd> o el micrófono.</small>
+          </div>
           <form id="composer" class="glass">
             <input id="input" autocomplete="off" placeholder="Escribe una orden o pregunta…" maxlength="2000">
             <button type="submit" class="send" title="Enviar">➤</button>
@@ -64,14 +73,14 @@
         </div>
         <div class="rail">
           <div class="orb-box glass">
-            <button id="orb" data-state="inactivo" title="Escuchar">
+            <button id="orb" data-state="inactivo" title="Dictar">
               <span class="ring"></span><span class="ring"></span><span class="ring"></span>
               <span class="core">
                 <svg viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0M12 17.5V21m-3 0h6"/></svg>
               </span>
               <span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
             </button>
-            <strong id="orbText">Escuchar</strong>
+            <strong id="orbText">Dictar</strong>
             <button id="cancel" class="ghost">Cancelar</button>
             <label class="switch"><input type="checkbox" id="wakeSwitch"><span></span><b id="wakeLabel">Escucha continua</b></label>
             <label class="switch"><input type="checkbox" id="speechSwitch"><span></span><b>Respuesta por voz</b></label>
@@ -135,6 +144,11 @@
           <div class="tab" id="tab-ia">
             <label>Modelo<span class="inline"><input id="model" list="models"><button data-call="refresh_models">Detectar</button></span></label>
             <datalist id="models"></datalist>
+            <div class="models" id="modelPresets">
+              <button type="button" data-model="qwen2.5:1.5b"><b>Rápido</b><span>qwen2.5:1.5b · 1 GB</span><small>Para cualquier equipo. Se equivoca bastante.</small></button>
+              <button type="button" data-model="qwen2.5:3b"><b>Equilibrado</b><span>qwen2.5:3b · 2 GB</span><small>Mejor, con gráfica de 4 GB o más.</small></button>
+              <button type="button" data-model="qwen2.5:7b"><b>Mejor</b><span>qwen2.5:7b · 4,7 GB</span><small>Recomendado con gráfica de 8 GB.</small></button>
+            </div>
             <p id="modelInfo" class="muted">Modelos instalados: sin comprobar.</p>
             <label>Ruta de ollama.exe (opcional)<span class="inline"><input id="ollamaPath"><button data-browse="exe" data-target="ollamaPath">Examinar</button></span></label>
             <label>Dirección local<input id="ollamaUrl"></label>
@@ -187,7 +201,7 @@
             <label class="switch"><input type="checkbox" id="introSwitch"><span></span><b>Animación de inicio con líquidos</b></label>
             <label class="switch"><input type="checkbox" id="animSwitch"><span></span><b>Fondo y efectos animados</b></label>
             <p class="muted">Desactiva los efectos si tu equipo va justo o prefieres menos movimiento.</p>
-            <div class="buttons"><button id="replay">Ver la animación de inicio</button></div>
+            <div class="buttons"><button id="replay">Ver la animación de inicio</button><button id="replayTour">Ver el tutorial</button></div>
           </div>
         </div>
       </section>
@@ -202,6 +216,12 @@
           </div>
         </header>
         <div id="history" class="scroll"></div>
+      </section>
+
+      <!-- ACTUALIZACIONES -->
+      <section class="view" id="view-updates">
+        <header><h1>Actualizaciones</h1><p>Novedades y parches de Nova, explicados uno a uno.</p></header>
+        <div id="updates" class="scroll"></div>
       </section>
     </main>
   </div>
@@ -235,6 +255,21 @@
       </div>
     </form>
   </div>
+  <div id="tour" hidden>
+    <canvas id="tourSky"></canvas>
+    <div id="tourSpot"></div>
+    <div id="tourCard" class="glass" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+      <small id="tourCount"></small>
+      <h2 id="tourTitle"></h2>
+      <p id="tourText"></p>
+      <div id="tourDots"></div>
+      <div class="buttons">
+        <button type="button" id="tourSkip" class="ghost">Saltar tutorial</button>
+        <button type="button" id="tourBack">Atrás</button>
+        <button type="button" id="tourNext" class="primary">Siguiente</button>
+      </div>
+    </div>
+  </div>
   <div id="toasts"></div>
 
   <div id="intro" hidden>
@@ -246,6 +281,8 @@
 
   <script src="demo.js"></script>
   <script src="intro.js"></script>
+  <script src="novedades.js"></script>
+  <script src="tour.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

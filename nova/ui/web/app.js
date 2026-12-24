@@ -13,6 +13,7 @@
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
   let api = null, config = null, history = [], streamBubble = null, typing = null;
+  let dictating = false, sending = false, selectedWord = null, dictationQueue = Promise.resolve();
   let microphones = [], voices = [], historyFilter = 'all';
   const confirms = [];
   const SUGGESTIONS = ['ayuda', 'qué hora es', 'abre YouTube', 'toma una captura', 'sube el volumen', 'ejecuta la macro nota de prueba'];
@@ -79,6 +80,109 @@
   function addLog(level, text) {
     $('log').prepend(el('li', { className: level, textContent: `${stamp()} · ${text}` }));
     while ($('log').children.length > 80) $('log').lastChild.remove();
+  }
+
+  const send = (text) => { if (text.trim()) api.submit(text.trim()); };
+
+  // ---- Dictado -----------------------------------------------------------------
+  function renderWords() {
+    const words = $('input').value.split(/\s+/).filter(Boolean);
+    if (selectedWord !== null && selectedWord >= words.length) selectedWord = null;
+    $('words').replaceChildren(...words.map((word, index) => el('span', { className: 'word' + (index === selectedWord ? ' selected' : '') },
+      el('button', { type: 'button', textContent: word, onclick: () => selectWord(index) }),
+      el('button', { type: 'button', textContent: '✕', title: `Borrar «${word}»`, onclick: () => removeWord(index) }))));
+    $('words').scrollTop = $('words').scrollHeight;
+  }
+  function setText(text) {
+    $('input').value = text;
+    renderWords();
+  }
+  function selectWord(index) {
+    selectedWord = selectedWord === index ? null : index;
+    renderWords();
+    if (selectedWord === null) return;
+    // La palabra queda marcada en la caja: al teclear se sustituye.
+    const match = [...$('input').value.matchAll(/\S+/g)][index];
+    $('input').focus();
+    $('input').setSelectionRange(match.index, match.index + match[0].length);
+  }
+  function removeWord(index) {
+    const words = $('input').value.split(/\s+/).filter(Boolean);
+    words.splice(index, 1);
+    selectedWord = null;
+    setText(words.join(' '));
+  }
+  async function startDictation() {
+    const result = await api.start_dictation();
+    if (!result.ok) { toast(result.error, true); return; }
+    dictating = true;
+    sending = false;
+    selectedWord = null;
+    $('dictationNote').textContent = '';
+    $('dictationState').textContent = 'Dictando';
+    $('dictation').hidden = false;
+    renderWords();
+  }
+  function finishDictation() {
+    if (sending) return;
+    sending = true;
+    $('dictationState').textContent = 'Enviando…';
+    api.stop_dictation();
+  }
+  function closeDictation() {
+    dictating = false;
+    sending = false;
+    selectedWord = null;
+    $('dictation').hidden = true;
+  }
+  function discardDictation() {
+    closeDictation();
+    $('input').value = '';
+    api.stop_dictation();
+  }
+  function dictated(heard) {
+    // En orden: cada frase se aplica sobre el resultado de la anterior.
+    dictationQueue = dictationQueue.then(async () => {
+      if (!dictating) return;
+      const result = await api.dictate($('input').value, heard, selectedWord);
+      if (!dictating) return;
+      selectedWord = result.selected;
+      $('dictationNote').textContent = result.note;
+      setText(result.text);
+    }).catch((error) => console.error(error));
+  }
+  function dictationEnded() {
+    dictationQueue = dictationQueue.then(() => {
+      if (!dictating) return;
+      const text = $('input').value.trim(), wanted = sending;
+      closeDictation();
+      if (wanted && text) { send(text); $('input').value = ''; }
+    });
+  }
+  function submitComposer() {
+    if (dictating) { finishDictation(); return; }
+    send($('input').value);
+    $('input').value = '';
+  }
+
+  // ---- Modelos ------------------------------------------------------------------
+  async function downloadModel(model, extra = '') {
+    if (model && await ask('Descargar modelo', `Se descargará «${model}» desde el registro de Ollama (necesita Internet y puede ocupar varios GB).${extra}`, 'Descargar')) api.pull_model(model);
+  }
+  async function choosePreset(model) {
+    const result = await api.save_settings({ ollama: { modelo: model } });
+    if (!(await committed(result, `Modelo elegido: ${model}`))) return;
+    const installed = [...$('models').options].map((o) => o.value);
+    if (!installed.includes(model)) downloadModel(model, ' Si ya lo tienes, cancela.');
+  }
+
+  // ---- Actualizaciones ---------------------------------------------------------
+  function renderUpdates(entries) {
+    $('updates').replaceChildren(...(entries.length ? entries.map((entry) => el('article', { className: 'update glass ' + (entry.tipo === 'parche' ? 'patch' : 'feature') },
+      el('small', {}, el('b', { textContent: entry.tipo === 'parche' ? 'Parche' : 'Actualización' }), ` · ${entry.fecha}`),
+      el('h3', { textContent: entry.titulo }),
+      el('ul', {}, ...entry.detalles.map((detail) => el('li', { textContent: detail })))))
+      : [el('p', { className: 'muted', textContent: 'Todavía no hay notas publicadas.' })]));
   }
 
   // ---- Accesos y macros -------------------------------------------------------
@@ -291,6 +395,8 @@
     stream_end: () => { streamBubble = null; },
     busy: (busy) => setBusy(busy),
     recorded: (steps, reason) => showRecorded(steps, reason),
+    dictated: (text) => dictated(text),
+    dictation_end: () => dictationEnded(),
     log: (level, text) => addLog(level, text),
     action: (command, result, status, entry) => {
       $('lastAction').textContent = `${command.slice(0, 100)} → ${result}`;
@@ -302,7 +408,7 @@
       $('micChip').dataset.state = state;
       $('micChip').lastElementChild.textContent = label;
       $('orb').dataset.state = state;
-      $('orbText').textContent = state === 'inactivo' ? 'Escuchar' : label;
+      $('orbText').textContent = state === 'inactivo' ? 'Dictar' : state === 'dictando' ? 'Pulsa para enviar' : label;
       if (state === 'error' && detail) { addLog('error', detail); addMessage('nova', detail); }
     },
     ollama: (state, label) => {
@@ -415,15 +521,24 @@
       for (const b of $('filter').children) b.classList.toggle('active', b === e.target);
       renderHistory();
     });
-    const send = (text) => { if (text.trim()) api.submit(text.trim()); };
-    $('composer').onsubmit = (e) => { e.preventDefault(); send($('input').value); $('input').value = ''; };
+    $('composer').onsubmit = (e) => { e.preventDefault(); submitComposer(); };
+    $('input').oninput = () => { if (dictating) { selectedWord = null; renderWords(); } };
+    $('dictationDiscard').onclick = discardDictation;
+    document.addEventListener('keydown', (e) => {
+      // Enter envía el dictado aunque el foco no esté en la caja (salvo sobre un botón o un diálogo).
+      if (e.key === 'Enter' && dictating && !['INPUT', 'BUTTON', 'TEXTAREA'].includes(e.target.tagName)
+          && $('modal').hidden) { e.preventDefault(); finishDictation(); }
+    });
+    for (const button of $('modelPresets').children) button.onclick = () => choosePreset(button.dataset.model);
+    $('replayTour').onclick = () => startTour();
+    renderUpdates(window.NOVEDADES || []);
     $('suggestions').replaceChildren(...SUGGESTIONS.map((text, i) => {
       const b = el('button', { type: 'button', textContent: text, onclick: () => send(text) });
       b.style.animationDelay = `${i * 70}ms`;
       return b;
     }));
-    $('orb').onclick = () => api.listen();
-    $('cancel').onclick = () => api.cancel();
+    $('orb').onclick = () => (dictating ? finishDictation() : startDictation());
+    $('cancel').onclick = () => { if (dictating) discardDictation(); api.cancel(); };
     for (const [id, key] of [['wakeSwitch', 'escucha_continua'], ['speechSwitch', 'respuesta_hablada']]) {
       $(id).onchange = async (e) => {
         const result = await api.set_toggle(key, e.target.checked);
@@ -445,10 +560,7 @@
     $('rate').oninput = $('volume').oninput = showSliders;
     $('save').onclick = save;
     $('testVoice').onclick = async (e) => { e.preventDefault(); if (await save()) api.test_voice(); };
-    $('pull').onclick = async () => {
-      const model = $('model').value.trim();
-      if (model && await ask('Descargar modelo', `Se descargará «${model}» desde el registro de Ollama (necesita Internet y puede ocupar varios GB; qwen2.5:1.5b ronda 1 GB).`, 'Descargar')) api.pull_model(model);
-    };
+    $('pull').onclick = () => downloadModel($('model').value.trim());
     $('appChoice').onchange = (e) => loadApp(e.target.value);
     $('saveApp').onclick = async () => {
       const key = $('appKey').value.trim().toLowerCase().replace(/ /g, '_');
@@ -513,7 +625,16 @@
       setTimeout(() => document.body.classList.remove('reveal'), 1600);
     }
     document.body.classList.remove('waiting');
-    $('input').focus();
+    if (!config.interfaz.tutorial_visto) startTour(); else $('input').focus();
+  }
+
+  function startTour() {
+    return window.NovaTour.play(show).then(async () => {
+      show('home');
+      if (config.interfaz.tutorial_visto) return;
+      const result = await api.save_settings({ interfaz: { tutorial_visto: true } });
+      if (result.ok) config = result.config;
+    });
   }
 
   window.nova = { show, showTab };

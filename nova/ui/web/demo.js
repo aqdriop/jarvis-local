@@ -8,7 +8,7 @@ window.NovaDemo = (() => {
   const events = [];
   const emit = (name, ...data) => events.push({ name, data });
   const config = {
-    interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true },
+    interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
     ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:1.5b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
     voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9 },
     sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true },
@@ -41,22 +41,13 @@ window.NovaDemo = (() => {
     },
     poll: () => new Promise((done) => setTimeout(() => done(events.splice(0)), 60)),
     submit: async (text) => answer(text),
-    listen: async () => {
-      emit('voice', 'escuchando', 'Te escucho…', '');
-      later(2600, () => emit('voice', 'procesando', 'Procesando…', ''));
-      later(3600, () => { emit('voice', 'inactivo', 'Micrófono inactivo', ''); answer('cuéntame algo sobre las estrellas'); });
-    },
-    start_recording: async () => {
-      later(4000, () => api.stop_recording());
+    start_dictation: async () => {
+      emit('voice', 'dictando', 'Dictando…', '');
+      ['hola', 'amigo', 'que tal', 'estás'].forEach((word, i) => later(700 + i * 900, () => emit('dictated', word)));
       return { ok: true };
     },
-    stop_recording: async () => emit('recorded', ['Esperar la ventana «Bloc de notas»', 'Mover el ratón hasta (640, 320)',
-      'Clic en (640, 320)', 'Escribir «Hola desde la grabación»', 'Pulsar enter'], 'boton'),
-    save_recording: async (name) => {
-      config.macros.grabada = { nombre: name, descripcion: 'Grabada (simulada).', pasos: [{ accion: 'captura' }] };
-      return { ok: true, config: structuredClone(config) };
-    },
-    discard_recording: async () => {},
+    stop_dictation: async () => { emit('voice', 'inactivo', 'Micrófono inactivo', ''); emit('dictation_end'); },
+    dictate: async (text, heard) => ({ text: `${text} ${heard}`.trim(), selected: null, note: '' }),
     cancel: async () => {}, set_toggle: async () => ({ ok: true }),
     shortcut: async (i) => record('Acceso rápido: ' + config.accesos_rapidos[i].etiqueta, 'Simulado en la vista previa.', 'ok'),
     preview_macro: async () => [{ text: 'Abrir Bloc de notas', critical: false }, { text: 'Escribir «Hola»', critical: false }, { text: 'Tomar una captura', critical: false }],
