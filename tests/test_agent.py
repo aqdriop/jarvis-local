@@ -164,11 +164,18 @@ class AgentTests(Folders):
         self.say("crea en el escritorio una carpeta llamada Tal pero escrita al revés")
         self.assertEqual([p.name for p in self.desk.iterdir()], ["laT"])
 
+    def test_remember_that_only_offers_memory_tools(self):
+        self.fake.replies = [[("recordar", {"dato": "mi carpeta de clase es Documentos/Insti"})], "Apuntado."]
+        self.say("recuerda que mi carpeta de clase es Documentos/Insti")
+        offered = {tool["function"]["name"] for tool in self.chats()[0]["tools"]}
+        self.assertEqual(offered, {"recordar", "olvidar", "crear_recordatorio", "cambiar_estilo"})
+
     def test_claiming_without_tools_is_insisted_on(self):
         for request, claim in (("avísame en 20 minutos de la pizza", "He programado el recordatorio."),
                                ("recuerda que mi color es azul", "He recordado tu color."),
                                ("a partir de ahora háblame como un pirata", "Arrr, entendido."),
-                               ("ordena mi escritorio", "Ahora vamos a mover los archivos.")):
+                               ("ordena mi escritorio", "Ahora vamos a mover los archivos."),
+                               ("ordena mis fotos", "La primera ya está. A continuación, movemos la otra:")):
             before = len(self.chats())
             self.assistant.agent.history = []
             self.fake.replies = [claim, "¿Me lo repites?"]

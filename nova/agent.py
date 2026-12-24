@@ -171,7 +171,7 @@ class Agent:
         status, answer, used, nudged, fresh = "ok", "", [], False, False
         with a.files.batch(text[:120]):
             for _ in range(MAX_STEPS):
-                content, calls = a.client.chat_agent(model, messages, TOOLS, cancel, on_text, on_think)
+                content, calls = a.client.chat_agent(model, messages, _offered(text), cancel, on_text, on_think)
                 if not calls:
                     calls, content = _written_calls(content)
                 if not calls:
@@ -467,11 +467,21 @@ def _is_question(request: str) -> bool:
     return "?" in request or bool(re.match(r"(?:que|quien|como|cuando|donde|por que|cual|cuanto)\b", text))
 
 
+def _offered(request: str) -> list[dict]:
+    """A «recuerda que…» no se le ofrecen herramientas de archivos: los modelos creaban carpetas en vez de apuntar."""
+    if not re.match(r"(?:(?:por favor|oye|nova)[, ]+)*recuerda que\b", request.strip(), re.I):
+        return TOOLS
+    memory = ("recordar", "olvidar", "crear_recordatorio", "cambiar_estilo")
+    return [tool for tool in TOOLS if tool["function"]["name"] in memory]
+
+
 def _announces(reply: str) -> bool:
     """Se ha quedado a medias: dice que va a hacer algo en vez de hacerlo."""
     future = (r"\b(?:voy a|vamos a|proceder[eé]|se (?:mover|crear|eliminar)[áa]n?|"
-              r"(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé])\b")
-    return bool(re.search(future, reply, re.I)) and not reply.rstrip().endswith("?")
+              r"(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé]|"
+              r"(?:a continuaci[oó]n|ahora|luego),? (?:movemos|creamos|abrimos|eliminamos|escribimos))\b")
+    pending = bool(re.search(future, reply, re.I)) or reply.rstrip().endswith(":")
+    return pending and not reply.rstrip().endswith("?")
 
 
 def _ignored_tools(request: str, reply: str) -> bool:

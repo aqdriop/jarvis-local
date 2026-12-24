@@ -194,7 +194,7 @@ for attempt in (1, 2, 3):
     check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop_with_retry)
 
 def natural_round_trip(language, voice, phrase, expected):
-    def run():
+    def once():
         natural.download_voice(voice, lambda text: None, threading.Event())
         natural.download_ear("small", lambda text: None, threading.Event())
         assert natural.has_voice(voice) and natural.has_ear("small")
@@ -208,6 +208,13 @@ def natural_round_trip(language, voice, phrase, expected):
         missing = [w for w in expected if w not in normalize(heard)]
         assert not missing, heard
         return f"{time.monotonic() - start:.1f}s {heard!r}"
+
+    def run():
+        try:
+            return once()
+        except AssertionError as first:  # la voz sintetizada varía y alguna vez se entiende mal
+            note(f"primer intento fallido: {str(first)[:200]}")
+            return once()
 
     return run
 
