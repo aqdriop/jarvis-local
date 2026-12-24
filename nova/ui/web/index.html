@@ -41,6 +41,7 @@
         <button data-view="home" class="active"><em>✦</em>Asistente</button>
         <button data-view="quick"><em>⚡</em>Accesos y macros</button>
         <button data-view="settings"><em>⚙</em>Configuración</button>
+        <button data-view="terminal"><em>▮</em>Terminal</button>
         <button data-view="history"><em>◷</em>Historial</button>
         <button data-view="updates"><em>✧</em>Actualizaciones</button>
       </nav>
@@ -126,6 +127,7 @@
           <button data-tab="apps">Aplicaciones</button>
           <button data-tab="webs">Webs y accesos</button>
           <button data-tab="macros">Macros</button>
+          <button data-tab="files">Archivos</button>
           <button data-tab="look">Apariencia</button>
         </div>
         <div class="panel glass scroll">
@@ -163,6 +165,18 @@
             <p class="muted">Ollama se instala aparte: https://ollama.com/download/windows<br>
               También en PowerShell: <code>ollama pull qwen2.5:1.5b</code><br>
               Los modelos «cloud» están bloqueados porque envían tus consultas fuera del equipo.</p>
+          </div>
+          <div class="tab" id="tab-files">
+            <label>En carpetas protegidas de Windows (Windows, Archivos de programa, AppData…)
+              <select id="protectedMode">
+                <option value="preguntar">Preguntarme antes (recomendado)</option>
+                <option value="prohibir">Prohibido: no tocarlas</option>
+                <option value="sin_preguntar">Hacerlo sin preguntarme</option>
+              </select></label>
+            <p class="muted">Nova no puede saltarse la verificación de administrador de Windows: si Windows la exige, te lo dirá.
+              Las carpetas esenciales (Windows entero, tu Escritorio o tus Documentos como carpeta) no se borran ni se mueven nunca.</p>
+            <p class="muted">Fuera de esas carpetas, eliminar o sobrescribir siempre pide confirmación. Lo eliminado se guarda en
+              <code>datos/papelera</code>, dentro de Nova, y «deshaz» lo recupera.</p>
           </div>
           <div class="tab" id="tab-apps">
             <label>Aplicación<select id="appChoice"></select></label>
@@ -219,6 +233,17 @@
       </section>
 
       <!-- ACTUALIZACIONES -->
+      <section class="view" id="view-terminal">
+        <header class="row">
+          <div><h1>Terminal</h1><p>Lo que hace Nova, escrito como comando de PowerShell.</p></div>
+          <div class="buttons"><button id="undo">↶ Deshacer</button><button id="clearTerminal" class="ghost">Limpiar</button></div>
+        </header>
+        <div id="console" class="glass scroll" aria-live="polite"></div>
+        <form id="terminalForm" class="glass"><b>Nova&gt;</b>
+          <input id="terminalInput" autocomplete="off" maxlength="2000" placeholder="crea una carpeta Viajes en documentos"></form>
+        <small class="muted">Aquí solo se aceptan órdenes para Nova, no comandos de Windows. Los comandos mostrados son el equivalente de lo que Nova hace.</small>
+      </section>
+
       <section class="view" id="view-updates">
         <header><h1>Actualizaciones</h1><p>Novedades y parches de Nova, explicados uno a uno.</p></header>
         <div id="updates" class="scroll"></div>

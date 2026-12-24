@@ -96,6 +96,21 @@ def classify():
     return "".join(out)
 
 
+def plan_files():
+    """Cuánto acierta el modelo pequeño con órdenes de archivos dichas libremente."""
+    import json
+
+    out = []
+    for text in ("me vendría bien en documentos una carpeta Recetas, créamela",
+                 "quiero que metas en descargas una carpeta llamada Juegos y crees dentro un archivo lista",
+                 "ya no quiero el archivo borrador, quítalo de mis documentos",
+                 "guárdame el archivo notas moviéndolo a la carpeta Antiguo"):
+        raw = client.chat(MODEL, ai_intents.file_messages(text), threading.Event(), schema=ai_intents.FILE_SCHEMA)
+        steps = ai_intents.validate_file_plan(json.loads(raw), text)
+        out.append(f"\n   «{text}» → {[(s.kind, s.name, s.where, s.dest) for s in steps] or 'rechazado'}")
+    return "".join(out)
+
+
 def stop():
     server.stop()
     time.sleep(3)
@@ -125,7 +140,8 @@ def external():
 
 
 for name, function in (("arranque por Nova", start), ("descarga", pull), ("chat", chat),
-                       ("latencia", latency), ("clasificación", classify), ("parada", stop),
+                       ("latencia", latency), ("clasificación", classify), ("plan de archivos", plan_files),
+                       ("parada", stop),
                        ("servidor externo", external)):
     check(name, function)
 note(sys.version)

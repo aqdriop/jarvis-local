@@ -118,7 +118,7 @@ def ui():
         wait_js("!document.getElementById('tour').hidden", 30)
         time.sleep(2.5)
         shot("tutorial")
-        for number in range(2, 13):
+        for number in range(2, 14):
             js("document.getElementById('tourNext').click()")
             time.sleep(1.2)
             if number in (4, 8):
@@ -152,6 +152,21 @@ def ui():
         wait_js("document.getElementById('dictation').hidden && !document.getElementById('input').value", 30)
         time.sleep(2)
         assert any(e["comando"] == "qué hora es" for e in assistant.history.entries(20))
+        folder = work / "archivos"
+        folder.mkdir()
+        assistant.files.known = {**assistant.files.known, "escritorio": folder}
+        assistant.files.protected = []
+        assistant.files.app_dir, assistant.files.data_dir = work / "nova", work / "datos"
+        assistant.submit("crea una carpeta Pruebas Nova en escritorio", "interfaz")
+        wait_js("document.getElementById('console').textContent.includes('New-Item')", 30)
+        assert (folder / "Pruebas Nova").is_dir()
+        js("window.nova.show('terminal')")
+        time.sleep(1.5)
+        shot("terminal")
+        js("document.getElementById('undo').click()")
+        wait_js("document.getElementById('console').textContent.includes('Deshecho')", 30)
+        assert not (folder / "Pruebas Nova").exists()
+        results["archivos"] = "creada y deshecha"
         js("window.nova.show('updates')")
         time.sleep(1)
         shot("actualizaciones")

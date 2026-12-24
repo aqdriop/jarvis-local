@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 
+from .files import Op
 from .rules import Intent, extract_url, find_by_alias, normalize
 
 ALLOWED = ("abrir_app", "abrir_web", "buscar_youtube", "buscar_google", "subir_volumen",
@@ -129,3 +130,74 @@ def validate_ai_intent(data: object, user_text: str, config: dict) -> Intent | N
             return Intent("close_window", apps[0])
         return Intent("close_window", target[:100]) if _said(target, user_text) else unsure
     return None
+
+
+# --- Archivos pedidos con otras palabras ------------------------------------------
+
+_FILE_ACTIONS = {"crear_carpeta": "mkdir", "crear_archivo": "mkfile", "anadir_texto": "append",
+                 "eliminar": "delete", "mover": "move", "copiar": "copy", "renombrar": "rename"}
+FILE_SCHEMA = {
+    "type": "object",
+    "properties": {"pasos": {"type": "array", "items": {"type": "object", "properties": {
+        "accion": {"type": "string", "enum": [*_FILE_ACTIONS, "ninguna"]},
+        "es_carpeta": {"type": "boolean"},
+        "nombre": {"type": "string"}, "lugar": {"type": "string"},
+        "destino": {"type": "string"}, "texto": {"type": "string"},
+    }, "required": ["accion", "es_carpeta", "nombre", "lugar", "destino", "texto"]}}},
+    "required": ["pasos"],
+}
+
+
+def mentions_files(text: str) -> bool:
+    norm = normalize(text)
+    if re.match(r"(?:como|que|por que|cual|cuando|donde|quien|explica\w*|cuentame|no)\b", norm):
+        return False
+    return bool(re.search(r"\b(?:carpetas?|archivos?|ficheros?|directorios?)\b", norm)
+                and re.search(r"\b(?:cre\w+|haz\w*|borr\w+|elimin\w+|mu[ei]v\w+|mov\w+|copi\w+|renombr\w+|"
+                              r"met\w+|guard\w+|anad\w+|agreg\w+|quit\w+|organiz\w+|pon\w*)\b", norm))
+
+
+def file_messages(text: str) -> list[dict]:
+    system = (
+        "Conviertes una orden en español sobre archivos en pasos JSON, en orden. Acciones: "
+        f"{', '.join(_FILE_ACTIONS)}. nombre: solo el nombre, sin ruta. lugar: carpeta donde está o se crea "
+        "(«documentos», «descargas», «escritorio» o el nombre de otra carpeta; vacío si no se dice). "
+        "destino: carpeta de destino al mover o copiar, o el nombre nuevo al renombrar. texto: contenido. "
+        "Usa las palabras del usuario. Si no puedes, devuelve una lista vacía."
+    )
+    example = "prepara en documentos una carpeta Viaje y mete dentro un archivo maletas"
+    step = {"accion": "crear_carpeta", "es_carpeta": True, "nombre": "Viaje", "lugar": "documentos",
+            "destino": "", "texto": ""}
+    reply = {"pasos": [step, {**step, "accion": "crear_archivo", "es_carpeta": False, "nombre": "maletas",
+                              "lugar": "Viaje dentro de documentos"}]}
+    return [{"role": "system", "content": system}, {"role": "user", "content": example},
+            {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)},
+            {"role": "user", "content": text}]
+
+
+def validate_file_plan(data: object, user_text: str) -> list[Op]:
+    """Lista vacía si algo no cuadra. Los nombres deben haberlos dicho el usuario."""
+    steps = data.get("pasos") if isinstance(data, dict) else None
+    if not isinstance(steps, list) or not 0 < len(steps) <= 8:
+        return []
+    operations = []
+    for step in steps:
+        if not isinstance(step, dict) or step.get("accion") not in _FILE_ACTIONS:
+            return []
+        kind = _FILE_ACTIONS[step["accion"]]
+        name, where, dest, content = (str(step.get(k) or "").strip() for k in ("nombre", "lugar", "destino", "texto"))
+        said = [name, *([where] if where else []), *([dest] if dest else []), *([content] if content else [])]
+        if not name or not all(_said(part.rsplit(".", 1)[0] if part == name else part, user_text)
+                               or _said(part, user_text) for part in said):
+            return []
+        if (kind in ("move", "copy", "rename") and not dest) or (kind == "append" and not content):
+            return []
+        folder = True if kind == "mkdir" else False if kind in ("mkfile", "append") else bool(step.get("es_carpeta"))
+        operations.append(Op(kind, name, where, dest, content, folder=folder))
+    return operations
+
+
+def edit_messages(instruction: str, content: str) -> list[dict]:
+    return [{"role": "system", "content": "Editas el texto de un archivo según la petición. Devuelve SOLO el texto "
+                                          "completo ya editado, sin explicaciones ni comillas añadidas."},
+            {"role": "user", "content": f"Petición: {instruction}\n\nTexto del archivo:\n{content}"}]

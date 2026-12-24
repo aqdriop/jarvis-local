@@ -6,6 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from . import files
 from .config_manager import is_web_url
 
 
@@ -17,6 +18,7 @@ class Intent:
     target: str = ""
     value: int | None = None
     pending: str = ""  # verbo que falta completar tras una aclaración
+    ops: tuple = ()  # operaciones de archivos
 
 
 _EDGE_PUNCTUATION = "¿¡?!.,;:\"'«»()…"
@@ -32,7 +34,7 @@ _PREFIXES = re.compile(
 )
 _SUFFIXES = re.compile(r"(?: (?:por favor|porfa|gracias|ahora|ahora mismo))+$")
 _COMMAND_VERBS = (r"abr|cierr|cerr|sub|baj|aument|silenci|bloque|captur|tom|haz|sac|ejecut|"
-                  r"lanz|inici|arranc|pon|busc")
+                  r"lanz|inici|arranc|pon|busc|crea|borr|elimin|muev|mov|copi|renombr|edit|escrib|anad|agreg|deshag|deshac")
 _OPEN = (r"(?:abre|abrir|abras|abreme|abrirme|lanza|lanzar|inicia|iniciar|ejecuta|ejecutar|arranca|"
          r"ve a|entra en|entra a|navega a|visita)")
 _CLOSE = r"(?:cierra|cerrar|cierres|cierrame|cerrarme)"
@@ -134,6 +136,14 @@ class RuleEngine:
             return Intent("time")
         if full(r"(?:que dia es(?: hoy)?|que fecha es(?: hoy)?|dime la fecha)"):
             return Intent("date")
+
+        # La palabra clave ya se quitó arriba; aquí se mira el texto con sus comillas.
+        said = text.strip()
+        if start:
+            said = " ".join(said.split()[len(norm[:start].split()):])
+        operations = files.parse(said)
+        if operations:
+            return Intent("files", ops=tuple(operations))
 
         intent = self._volume(command)
         if intent:

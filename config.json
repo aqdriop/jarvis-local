@@ -1,4 +1,7 @@
 {
+  "archivos": {
+    "permiso_protegidas": "preguntar"
+  },
   "interfaz": {
     "intro": true,
     "animaciones": true,

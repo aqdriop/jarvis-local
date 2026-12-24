@@ -4,5 +4,5 @@
 - El apartado **Actualizaciones** se alimenta de `nova/ui/web/novedades.js`.
   - Funciones nuevas o cambios: `tipo: 'actualizacion'`. Arreglos de errores: `tipo: 'parche'`.
   - Cada entrada explica con detalle y en lenguaje sencillo qué cambia.
-  - El usuario pidió **no escribir todavía el texto de la versión 1** (la actual): la lista está vacía a propósito.
-    Pregúntale cuándo empezar a escribir.
+  - **No hay entrada para la versión 1** (lo que existía antes del dictado) porque el usuario pidió no
+    escribirla todavía. Cada cambio posterior sí se anota.

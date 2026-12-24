@@ -12,6 +12,7 @@ window.NovaTour = (() => {
     { view: 'quick', target: '#record', title: 'Graba macros', text: 'Pulsa, haz los pasos con ratón y teclado y termina con Ctrl + Mayús + F9. Luego los repito por ti.' },
     { view: 'settings', tab: 'ia', target: '#modelPresets', title: 'Elige mi cerebro', text: 'Un modelo mayor responde mejor y ocupa más memoria. Todo funciona en tu equipo.' },
     { view: 'settings', tab: 'voz', target: '#tabs', title: 'A tu gusto', text: 'Micrófono, voz, aplicaciones, webs, macros y apariencia.' },
+    { view: 'terminal', target: '#console', title: 'Archivos y terminal', text: 'Pídeme «crea una carpeta Viajes en documentos» y aquí verás el comando. Borrar pide permiso y «deshaz» lo recupera.' },
     { view: 'history', target: '#history', title: 'Historial', text: 'Lo que has pedido y qué pasó. Consultarlo nunca repite nada.' },
     { view: 'updates', target: '#updates', title: 'Actualizaciones', text: 'Aquí verás cada novedad y cada parche explicados.' },
     { view: 'home', title: '¡Todo listo! 🚀', text: 'Di, escribe o graba. Yo me encargo.', last: true },

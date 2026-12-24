@@ -176,6 +176,15 @@
     if (!installed.includes(model)) downloadModel(model, ' Si ya lo tienes, cancela.');
   }
 
+  // ---- Terminal -----------------------------------------------------------------
+  function addTerminal(command, output, status) {
+    const box = $('console');
+    box.append(el('div', { className: `line ${status}` },
+      el('code', {}, el('b', { textContent: 'PS> ' }), command), el('pre', { textContent: output })));
+    while (box.children.length > 200) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
+  }
+
   // ---- Actualizaciones ---------------------------------------------------------
   function renderUpdates(entries) {
     $('updates').replaceChildren(...(entries.length ? entries.map((entry) => el('article', { className: 'update glass ' + (entry.tipo === 'parche' ? 'patch' : 'feature') },
@@ -293,6 +302,7 @@
     $('confirmAi').checked = ollama.confirmar_acciones_ia;
     $('introSwitch').checked = interfaz.intro;
     $('animSwitch').checked = interfaz.animaciones;
+    $('protectedMode').value = config.archivos.permiso_protegidas;
     showSliders();
     $('webRows').replaceChildren(...Object.entries(config.webs).map(([key, web]) =>
       webRow(key, web.nombre, web.alias.join(', '), web.url)));
@@ -350,6 +360,13 @@
   }
 
   async function save() {
+    const mode = $('protectedMode').value;
+    if (mode === 'sin_preguntar' && config.archivos.permiso_protegidas !== mode && !(await ask('Sin preguntar en carpetas protegidas',
+      'Nova podrá crear, cambiar y eliminar en carpetas protegidas sin pedirte permiso. Un error al entenderte puede '
+      + 'estropear programas o Windows.\n\n¿Activarlo?', 'Activar'))) {
+      $('protectedMode').value = config.archivos.permiso_protegidas;
+      return false;
+    }
     const webs = {};
     for (const row of $('webRows').children) {
       const [key, name, alias, url] = [...row.querySelectorAll('input')].map((i) => i.value.trim());
@@ -360,6 +377,7 @@
       return { etiqueta: label, tipo: type, destino: target };
     });
     return committed(await api.save_settings({
+      archivos: { permiso_protegidas: mode },
       voz: {
         microfono: $('mic').value === DEFAULT_MIC ? '' : $('mic').value,
         ruta_modelo_vosk: $('vosk').value.trim(), palabra_clave: $('wake').value.trim().toLowerCase(),
@@ -394,6 +412,7 @@
     stream: (piece) => { if (streamBubble) { streamBubble.textContent += piece; scrollChat(); } },
     stream_end: () => { streamBubble = null; },
     busy: (busy) => setBusy(busy),
+    terminal: (command, output, status) => addTerminal(command, output, status),
     recorded: (steps, reason) => showRecorded(steps, reason),
     dictated: (text) => dictated(text),
     dictation_end: () => dictationEnded(),
@@ -537,6 +556,9 @@
       b.style.animationDelay = `${i * 70}ms`;
       return b;
     }));
+    $('undo').onclick = () => api.undo();
+    $('clearTerminal').onclick = () => $('console').replaceChildren();
+    $('terminalForm').onsubmit = (e) => { e.preventDefault(); send($('terminalInput').value); $('terminalInput').value = ''; };
     $('orb').onclick = () => (dictating ? finishDictation() : startDictation());
     $('cancel').onclick = () => { if (dictating) discardDictation(); api.cancel(); };
     for (const [id, key] of [['wakeSwitch', 'escucha_continua'], ['speechSwitch', 'respuesta_hablada']]) {

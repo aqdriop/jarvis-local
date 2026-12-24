@@ -160,6 +160,23 @@ Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides
 
 El tutorial se puede saltar con `Esc` y repetir en **Configuración → Apariencia**.
 
+### Carpetas y archivos
+
+| Di o escribe | Qué hace |
+|---|---|
+| «crea una carpeta Viajes en documentos» · «en descargas crea la carpeta Fotos» | Crea la carpeta |
+| «crea una carpeta A y dentro otra llamada B» · «crea la carpeta Tal al revés» | Anidadas · nombre invertido (`laT`) |
+| «crea un archivo compra con el texto pan» | Crea `compra.txt` en el escritorio |
+| «añade 'leche' al archivo compra» · «cambia pan por agua en el archivo compra» | Edita el texto |
+| «corrige el archivo carta» | La IA reescribe un texto corto y te lo enseña antes de guardar |
+| «mueve / copia el archivo X a descargas» · «renombra la carpeta X a Y» | Mueve, copia o renombra |
+| «qué hay en documentos» · «lee el archivo X» · «abre la carpeta X» | Consulta (no abre programas) |
+| «elimina la carpeta X» · «deshaz» | Elimina (con confirmación) · recupera el último cambio |
+
+Sin carpeta indicada se crea en el escritorio. La sección **Terminal** muestra el comando de PowerShell equivalente a cada acción; Nova lo hace con Python y nunca ejecuta comandos libres. Dicho con otras palabras, la IA propone los pasos y Nova pide confirmación.
+
+**Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Nunca se borran ni mueven las carpetas esenciales ni se toca la propia Nova. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
+
 ### Elegir el modelo de IA
 
 En **Configuración → IA local** hay tres botones: `qwen2.5:1.5b` (1 GB, cualquier equipo), `qwen2.5:3b` (2 GB) y `qwen2.5:7b` (4,7 GB, recomendado con una gráfica de 8 GB). Si no está descargado, Nova ofrece descargarlo. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
@@ -331,7 +348,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 **Comprobado allí:**
 
 - Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
-- Instalación de `requirements.txt` y 77 pruebas unitarias.
+- Instalación de `requirements.txt` y 90 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
 - Grabación real de ratón y teclado y repetición con la ventana movida de sitio, también desde el botón.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.

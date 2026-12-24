@@ -351,3 +351,15 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 #tourSkip { margin-right: auto; }
 #nav button { white-space: nowrap; }
 .models button, .models small { white-space: normal; min-width: 0; }
+
+/* Terminal */
+#view-terminal.active { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#console { flex: 1; min-height: 0; padding: 14px; border-radius: 18px; font: 12.5px/1.5 "Cascadia Mono", Consolas, monospace; user-select: text; background: rgba(3, 5, 18, .85); }
+#console:empty::after { content: 'Pide algo y aquí aparecerá el comando.'; opacity: .5; }
+#console .line { margin-bottom: 10px; animation: pop .3s var(--ease); }
+#console code { color: var(--cyan); word-break: break-all; font: inherit; }
+#console pre { white-space: pre-wrap; word-break: break-word; font: inherit; color: var(--green); }
+#console .error pre { color: var(--red); }
+#console .cancelado pre { color: var(--amber); }
+#terminalForm { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; font-family: Consolas, monospace; }
+#terminalForm input { flex: 1; font-family: inherit; }

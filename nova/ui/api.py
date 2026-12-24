@@ -39,6 +39,7 @@ VOICE_TEXT = {
 }
 # Claves que la página puede modificar en cada sección.
 EDITABLE = {
+    "archivos": {"permiso_protegidas"},
     "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
             "velocidad", "volumen", "escucha_continua", "respuesta_hablada"},
     "ollama": {"modelo", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
@@ -152,6 +153,9 @@ class Api:
 
     def dictate(self, text: str, heard: str, selected: int | None = None) -> dict:
         return dictation.apply(str(text), str(heard), None if selected is None else int(selected))
+
+    def undo(self) -> None:
+        self._assistant.submit("deshaz", "interfaz")
 
     def cancel(self) -> None:
         self._assistant.cancel_all()

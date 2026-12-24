@@ -8,6 +8,7 @@ window.NovaDemo = (() => {
   const events = [];
   const emit = (name, ...data) => events.push({ name, data });
   const config = {
+    archivos: { permiso_protegidas: 'preguntar' },
     interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
     ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:1.5b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
     voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9 },
@@ -40,7 +41,7 @@ window.NovaDemo = (() => {
       return { version: 'demo', config: structuredClone(config), history };
     },
     poll: () => new Promise((done) => setTimeout(() => done(events.splice(0)), 60)),
-    submit: async (text) => answer(text),
+    submit: async (text) => { if (/carpeta/.test(text)) emit('terminal', "New-Item -ItemType Directory -Force -Path 'C:\\Users\\tú\\Documents\\Viajes'", 'Vista previa: aquí no se crea nada.', 'ok'); answer(text); },
     start_dictation: async () => {
       emit('voice', 'dictando', 'Dictando…', '');
       ['hola', 'amigo', 'que tal', 'estás'].forEach((word, i) => later(700 + i * 900, () => emit('dictated', word)));
@@ -48,6 +49,7 @@ window.NovaDemo = (() => {
     },
     stop_dictation: async () => { emit('voice', 'inactivo', 'Micrófono inactivo', ''); emit('dictation_end'); },
     dictate: async (text, heard) => ({ text: `${text} ${heard}`.trim(), selected: null, note: '' }),
+    undo: async () => emit('terminal', '# deshacer el último cambio', 'Vista previa: aquí no se toca ningún archivo.', 'ok'),
     cancel: async () => {}, set_toggle: async () => ({ ok: true }),
     shortcut: async (i) => record('Acceso rápido: ' + config.accesos_rapidos[i].etiqueta, 'Simulado en la vista previa.', 'ok'),
     preview_macro: async () => [{ text: 'Abrir Bloc de notas', critical: false }, { text: 'Escribir «Hola»', critical: false }, { text: 'Tomar una captura', critical: false }],

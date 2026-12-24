@@ -8,9 +8,9 @@ import re
 import threading
 from datetime import datetime
 
-from . import ai_intents, ollama_client
+from . import ai_intents, files, ollama_client
 from .actions import ActionError, SystemActions
-from .config_manager import ConfigManager
+from .config_manager import PROJECT_DIR, ConfigManager
 from .events import ConfirmRequest, EventBus
 from .history import History
 from .macro_engine import MacroCancelled, MacroError, MacroRunner
@@ -24,7 +24,10 @@ CHAT_PROMPT = (
     "cerrado o cambiado algo. Si te lo piden, sugiere una orden directa como «abre VS Code». "
     "No conoces información en tiempo real."
 )
-HELP_TEXT = ("Puedo abrir aplicaciones y webs («abre YouTube»), buscar («busca gatos en YouTube»), "
+MAX_EDIT_CHARS = 2500  # lo que cabe en el contexto del modelo
+HELP_TEXT = ("Con archivos: «crea una carpeta Viajes en documentos», «añade \'leche\' al archivo compra», "
+             "«mueve el archivo notas a descargas», «elimina la carpeta Viajes», «deshaz». "
+             "Además puedo abrir aplicaciones y webs («abre YouTube»), buscar («busca gatos en YouTube»), "
              "cambiar el volumen, hacer capturas, bloquear el equipo, cerrar ventanas y ejecutar macros "
              "(«ejecuta la macro nota de prueba»). Para lo demás consulto a la IA local.")
 CONFIRM_TIMEOUT = 120
@@ -57,11 +60,14 @@ class SentenceSplitter:
 
 class Assistant:
     def __init__(self, config: ConfigManager, events: EventBus, history: History | None = None,
-                 actions: SystemActions | None = None, start_voice: bool = True):
+                 actions: SystemActions | None = None, start_voice: bool = True,
+                 file_manager: files.FileManager | None = None):
         self.config = config
         self.events = events
         self.history = history or History()
         self.actions = actions or SystemActions(config)
+        self.files = file_manager or files.FileManager(
+            PROJECT_DIR / "datos", PROJECT_DIR, lambda: self.config.section("archivos")["permiso_protegidas"])
         self._commands: queue.Queue = queue.Queue()
         self._cancel = threading.Event()
         self._closing = threading.Event()
@@ -329,7 +335,79 @@ class Assistant:
             "run_macro": f"ejecutar la macro {macros.get(intent.target, {}).get('nombre', intent.target)}",
         }.get(intent.action, intent.action)
 
+    # --- Archivos ----------------------------------------------------------------
+    def terminal(self, command: str, output: str = "", status: str = "ok") -> None:
+        self.events.emit("terminal", command, output, status)
+
+    def run_files(self, operations: tuple, command: str, source: str, from_ai: bool = False) -> None:
+        results, status, shown = [], "ok", ""
+        try:
+            for op in operations:
+                if self._cancel.is_set():
+                    raise MacroCancelled()
+                if op.kind == "undo":
+                    shown = "# deshacer el último cambio"
+                    results.append(self.files.undo())
+                    self.terminal(shown, results[-1])
+                    continue
+                step = self.files.plan(op)
+                shown = step.command
+                if op.kind == "edit":
+                    step.text = self._rewrite(op.text, step.path)
+                    step.command = shown = f"Set-Content -Path {files.quote(step.path)} -Value <texto editado>"
+                self._authorize(step, from_ai)
+                results.append(self.files.run(step))
+                self.terminal(step.command, results[-1])
+        except MacroCancelled:
+            results.append("De acuerdo, no hago nada más.")
+            status = "cancelado"
+            self.terminal(shown or command, results[-1], status)
+        except (files.FileError, ollama_client.OllamaError) as exc:
+            results.append(str(exc))
+            status = "error"
+            self.terminal(shown or f"# {command}", str(exc), status)
+        except ollama_client.Cancelled:
+            results.append("Operación cancelada.")
+            status = "cancelado"
+        result = "\n".join(results)
+        self.say(result, speak=False)
+        if self.speaker:  # no se leen rutas ni archivos enteros
+            self.speaker.say({"ok": "Hecho.", "cancelado": "Cancelado."}.get(status, "No he podido hacerlo."))
+        self.record(command, result[:2000], status, source)
+
+    def _authorize(self, step: files.Step, from_ai: bool) -> None:
+        """Pide permiso según la carpeta, el riesgo y los ajustes."""
+        if step.kind in ("read", "list", "open"):
+            return
+        unattended = step.protected and self.files.mode() == "sin_preguntar"
+        ai_check = from_ai and self.config.section("ollama")["confirmar_acciones_ia"]
+        ask = ai_check or (not unattended and (step.protected or step.destructive))
+        if not ask:
+            return
+        title = "Carpeta protegida" if step.protected else "Confirmar"
+        warning = "\n\n⚠ Es una carpeta protegida de Windows o de tus programas." if step.protected else ""
+        preview = f"\n\nTexto nuevo:\n{step.text[:600]}" if step.kind in ("edit", "write", "replace") else ""
+        if not self.confirm(title, f"¿Puedo {step.summary}?{warning}{preview}\n\nComando: {step.command}",
+                            self._cancel):
+            raise MacroCancelled()
+
+    def _rewrite(self, instruction: str, path) -> str:
+        content = self.files.read(path)
+        if len(content) > MAX_EDIT_CHARS:
+            raise files.FileError(f"{path.name} es demasiado largo para que la IA lo edite "
+                                  f"(máximo {MAX_EDIT_CHARS} caracteres).")
+        model = self.config.section("ollama")["modelo"]
+        if not self.client.is_alive():
+            raise ollama_client.OllamaError("Para editar texto con la IA hace falta Ollama en marcha.")
+        answer = self.client.chat(model, ai_intents.edit_messages(instruction, content), self._cancel).strip()
+        if not answer:
+            raise files.FileError("La IA no ha devuelto ningún texto.")
+        return answer + "\n"
+
     def execute(self, intent: Intent, command: str, source: str) -> None:
+        if intent.action == "files":
+            self.run_files(intent.ops, command, source)
+            return
         if intent.action == "run_macro":
             self.run_macro(intent.target, command, source)
             return
@@ -364,8 +442,28 @@ class Assistant:
             result, status = "Operación cancelada.", "cancelado"
         except Exception as exc:
             result, status = f"Falló la automatización: {exc}", "error"
+        shown = self._equivalent(intent)
+        if shown:
+            self.terminal(shown, result, status)
         self.say(result)
         self.record(command, result, status, source)
+
+    def _equivalent(self, intent: Intent) -> str:
+        """Comando de PowerShell que haría lo mismo, para la Terminal."""
+        app = self.config.section("aplicaciones").get(intent.target, {})
+        search = {"search_youtube": "https://www.youtube.com/results?search_query=",
+                  "search_google": "https://www.google.com/search?q="}
+        if intent.action == "open_app":
+            return f"Start-Process {files.quote((app.get('rutas') or [intent.target])[0])}"
+        if intent.action == "open_web":
+            return f"Start-Process {files.quote(intent.target)}"
+        if intent.action in search:
+            return f"Start-Process {files.quote(search[intent.action] + intent.target.replace(' ', '+'))}"
+        if intent.action == "lock":
+            return "rundll32.exe user32.dll,LockWorkStation"
+        if intent.action == "close_window":
+            return f"# pedir el cierre de la ventana {app.get('proceso') or intent.target}"
+        return ""
 
     def _close(self, target: str) -> str:
         windows = self.actions.find_windows(target)
@@ -432,6 +530,18 @@ class Assistant:
                 raise ollama_client.OllamaError(
                     f"Falta el modelo «{model}». Descárgalo en Configuración → IA local o con: "
                     f"ollama pull {model}")
+            if ai_intents.mentions_files(text):
+                raw = self.client.chat(model, ai_intents.file_messages(text), self._cancel,
+                                       schema=ai_intents.FILE_SCHEMA)
+                operations = ai_intents.validate_file_plan(_parse_json(raw), text)
+                if operations:
+                    self.run_files(tuple(operations), text, source, from_ai=True)
+                    return
+                question = ("No he entendido qué hacer con los archivos. Dímelo así: «crea una carpeta Fotos en "
+                            "documentos».")
+                self.say(question)
+                self.record(text, question, "aclaración", source)
+                return
             if ai_intents.looks_like_action(text):
                 raw = self.client.chat(model, ai_intents.classifier_messages(text, config), self._cancel,
                                        schema=ai_intents.SCHEMA)

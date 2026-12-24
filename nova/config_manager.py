@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .files import PERMISSION_MODES
+
 # Empaquetado como .exe, los datos del usuario viven junto al ejecutable.
 FROZEN = bool(getattr(sys, "frozen", False))
 PROJECT_DIR = Path(sys.executable if FROZEN else __file__).resolve().parent
@@ -22,6 +24,7 @@ CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DEFAULT_CONFIG: dict[str, Any] = {
+    "archivos": {"permiso_protegidas": "preguntar"},  # preguntar, prohibir o sin_preguntar
     "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False},
     "ollama": {
         "url": "http://localhost:11434",
@@ -174,7 +177,7 @@ def _strings(value: Any) -> bool:
 def validate_config(cfg: dict) -> list[str]:
     """Devuelve la lista de errores (vacía si la configuración es válida)."""
     errors: list[str] = []
-    for section in ("interfaz", "ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
+    for section in ("archivos", "interfaz", "ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
         if not isinstance(cfg.get(section), dict):
             errors.append(f"La sección '{section}' debe ser un objeto.")
     if not isinstance(cfg.get("accesos_rapidos"), list):
@@ -183,6 +186,8 @@ def validate_config(cfg: dict) -> list[str]:
         return errors
 
     ollama, voz, sistema = cfg["ollama"], cfg["voz"], cfg["sistema"]
+    if cfg["archivos"].get("permiso_protegidas") not in PERMISSION_MODES:
+        errors.append("archivos.permiso_protegidas debe ser preguntar, prohibir o sin_preguntar.")
     if not isinstance(ollama.get("url"), str) or not is_loopback_url(ollama["url"]):
         errors.append("ollama.url debe apuntar a este equipo (http://localhost:PUERTO).")
     if not isinstance(ollama.get("modelo"), str) or not ollama["modelo"].strip():
