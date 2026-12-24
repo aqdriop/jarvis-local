@@ -27,7 +27,8 @@ from .actions import ActionError
 from .macro_engine import MacroCancelled
 from .rules import extract_url, find_by_alias
 
-NUDGE = "No has usado ninguna herramienta, así que no se ha hecho nada. Hazlo ahora con las herramientas."
+NUDGE = ("No has hecho todo con las herramientas, así que falta trabajo por hacer. "
+         "Hazlo ahora con las herramientas.")
 FILE_SUFFIXES = {".py", ".txt", ".js", ".html", ".css", ".json", ".md", ".csv", ".bat", ".ps1", ".docx", ".java",
                  ".c", ".cpp", ".lua", ".xml", ".ini", ".log", ".ts"}
 MAX_STEPS = 14
@@ -42,7 +43,9 @@ Tienes herramientas y DEBES usarlas cuando te piden hacer algo en el equipo: no 
   Escritorio/cocina/ejecutador.py. Si no te dicen dónde, usa el Escritorio.
 - Un script de Python lleva .py, y escribes dentro código que funcione.
 - Para cambiar el nombre de algo usa mover, con el nombre nuevo como destino.
-  «Edita la carpeta X… y ponle de nombre Y» cambia el nombre de la CARPETA, no el de los archivos de dentro.
+  El nombre nuevo es para lo que piden editar o renombrar (lo primero que mencionan). Lo que añaden con
+  «y dentro / adentro haya…» solo describe su contenido: «edita la carpeta X, que dentro tiene Z, y llámala Y»
+  cambia el nombre de la carpeta X, no el de Z.
 - crear_carpeta es solo para carpetas. Los archivos (con extensión) se crean con escribir_archivo.
 - Si no sabes cómo se llama o dónde está algo, usa buscar o ver_carpeta antes de actuar.
 - Nunca digas que has hecho algo si la herramienta no lo ha confirmado. Si falla, explica por qué.
@@ -138,7 +141,7 @@ class Agent:
                     calls, content = _written_calls(content)
                 if not calls:
                     # Algunos modelos dicen «hecho» o enseñan el código sin hacer nada: se les insiste una vez.
-                    if not used and not nudged and _ignored_tools(text, content):
+                    if not nudged and (_announces(content) or not used and _ignored_tools(text, content)):
                         nudged = True
                         messages += [{"role": "assistant", "content": content},
                                      {"role": "user", "content": NUDGE}]
@@ -340,9 +343,15 @@ class Agent:
         return run_command(shell, command, self.assistant._cancel)
 
 
+def _announces(reply: str) -> bool:
+    """Se ha quedado a medias: dice que va a hacer algo en vez de hacerlo."""
+    return bool(re.search(r"\b(?:voy a|proceder[eé]|(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé])\b",
+                          reply, re.I)) and not reply.rstrip().endswith("?")
+
+
 def _ignored_tools(request: str, reply: str) -> bool:
     """¿Pedían hacer algo y la respuesta no ha usado ninguna herramienta?"""
-    if re.search(r"\b(?:he (?:creado|abierto|movido|eliminado|borrado|cambiado|guardado|renombrado)|voy a|"
+    if re.search(r"\b(?:he (?:creado|abierto|movido|eliminado|borrado|cambiado|guardado|renombrado)|"
                  r"(?:ha|han) sido)\b", reply, re.I):
         return True
     asked = re.match(r"(?:(?:por favor|oye|nova)[, ]+)*(?:crea|edita|borra|elimina|mueve|ordena|organiza|renombra|"
