@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ["qwen2.5:7b", "qwen3:8b", "qwen3:4b"]
+        model: ["qwen2.5:3b", "qwen2.5:7b", "qwen3:4b", "qwen3:8b"]
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -26,7 +26,10 @@ jobs:
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           for i in $(seq 30); do curl -s localhost:11434/api/tags && break; sleep 2; done
-          ollama pull ${{ matrix.model }}
+          for i in 1 2 3; do ollama pull ${{ matrix.model }} > pull.log 2>&1 && exit 0; sleep 30; done
+          tail -c 3000 pull.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' > error.log
+          python3 -c "import sys; sys.path.insert(0,'tests/e2e'); import common; common.publish('agente ${{ matrix.model }}', open('error.log').read())"
+          exit 1
       - name: Evaluar
         run: |
           python scripts/evaluar_agente.py "${{ matrix.model }}" | tee eval.log

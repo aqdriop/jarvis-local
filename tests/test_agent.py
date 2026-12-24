@@ -179,6 +179,18 @@ class AgentTests(Folders):
         self.say("necesito una carpeta que se llame Uno en mi escritorio")
         self.assertTrue((self.desk / "Uno").is_dir())
 
+    def test_memory_keeps_real_calls_and_scripts_are_not_folders(self):
+        self.fake.replies = [[("crear_carpeta", {"ruta": "cocina/ejecutador.py"})],
+                             [("escribir_archivo", {"ruta": "cocina/ejecutador.py", "contenido": "x = 1"})], "Hecho."]
+        self.say("crea la carpeta cocina con un script llamado ejecutador dentro de ella")
+        self.assertTrue((self.desk / "cocina" / "ejecutador.py").is_file())
+        self.fake.replies = ["La carpeta ha sido eliminada.", [("eliminar", {"ruta": "cocina"})], "No."]
+        self.say("borra la carpeta cocina de mi escritorio ahora mismo")
+        self.assertEqual(len(self.asked), 1)
+        sent = self.chats()[-1]["messages"]
+        self.assertEqual([m["role"] for m in sent[1:4]], ["user", "assistant", "tool"])
+        self.assertNotIn("[Herramientas", str(sent))
+
     def test_compound_orders_are_thought_and_simple_ones_instant(self):
         self.say("abre youtube")
         self.assertEqual(self.chats(), [])

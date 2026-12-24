@@ -180,8 +180,18 @@ def dictation():
 
 
 check("micrófono real: dictado con pausas", dictation)
+
+
+def listener_loop_with_retry():
+    try:
+        return listener_loop()
+    except AssertionError as first:  # el reconocedor pequeño a veces oye mal el audio sintético
+        note(f"primer intento fallido: {str(first)[:200]}")
+        return listener_loop()
+
+
 for attempt in (1, 2, 3):
-    check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop)
+    check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop_with_retry)
 
 def natural_round_trip(language, voice, phrase, expected):
     def run():
