@@ -153,9 +153,9 @@
             <label>Modelo<span class="inline"><input id="model" list="models"><button data-call="refresh_models">Detectar</button></span></label>
             <datalist id="models"></datalist>
             <div class="models" id="modelPresets">
-              <button type="button" data-model="qwen2.5:1.5b"><b>Rápido</b><span>qwen2.5:1.5b · 1 GB</span><small>Para cualquier equipo. Se equivoca bastante.</small></button>
-              <button type="button" data-model="qwen2.5:3b"><b>Equilibrado</b><span>qwen2.5:3b · 2 GB</span><small>Mejor, con gráfica de 4 GB o más.</small></button>
-              <button type="button" data-model="qwen2.5:7b"><b>Mejor</b><span>qwen2.5:7b · 4,7 GB</span><small>Recomendado con gráfica de 8 GB.</small></button>
+              <button type="button" data-model="qwen2.5:1.5b"><b>Rápido</b><span>qwen2.5:1.5b · 1 GB</span><small>Solo para equipos muy justos. Como agente falla mucho.</small></button>
+              <button type="button" data-model="qwen2.5:3b"><b>Equilibrado</b><span>qwen2.5:3b · 2 GB</span><small>El de serie. Acierta a medias en tareas de varios pasos.</small></button>
+              <button type="button" data-model="qwen2.5:7b"><b>Mejor</b><span>qwen2.5:7b · 4,7 GB</span><small>El que mejor actúa como agente. Ideal con gráfica de 8 GB.</small></button>
             </div>
             <p id="modelInfo" class="muted">Modelos instalados: sin comprobar.</p>
             <label>Modelo de visión (para «¿qué hay en mi pantalla?»)<span class="inline"><input id="visionModel"><button id="pullVision">Descargar visión…</button></span></label>
@@ -170,7 +170,7 @@
             </div>
             <p id="pullStatus"></p>
             <p class="muted">Ollama se instala aparte: https://ollama.com/download/windows<br>
-              También en PowerShell: <code>ollama pull qwen2.5:1.5b</code><br>
+              También en PowerShell: <code>ollama pull qwen2.5:3b</code><br>
               Los modelos «cloud» están bloqueados porque envían tus consultas fuera del equipo.</p>
           </div>
           <div class="tab" id="tab-files">

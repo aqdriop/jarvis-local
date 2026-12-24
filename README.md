@@ -6,7 +6,7 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 - Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
 - Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
 - Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
-- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:1.5b` por defecto).
+- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:3b` por defecto).
 - Macros declarativas, accesos rápidos, configuración editable e historial.
 
 ## Índice
@@ -96,7 +96,7 @@ winget install -e --id Ollama.Ollama
 O usa el instalador de <https://ollama.com/download/windows>. Abre una ventana nueva de PowerShell y descarga el modelo (alrededor de 1 GB):
 
 ```powershell
-ollama pull qwen2.5:1.5b
+ollama pull qwen2.5:3b
 ```
 
 También puedes hacerlo desde **Configuración → IA local → Descargar modelo…**, que pide confirmación.
@@ -167,7 +167,7 @@ Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un scri
 - En el chat aparece una terminal con lo que va haciendo. Toca el logo de Nova para abrir el **Taller**: los pasos, lo que piensa y la terminal en directo.
 - «deshaz» (o el botón) revierte los cambios de archivos de la última petición. No deshace comandos de PowerShell ni lo hecho por macros.
 - Pide confirmación antes de eliminar, sobrescribir, ejecutar PowerShell o una macro, y en carpetas protegidas.
-- Puede equivocarse, sobre todo con modelos pequeños: revisa lo que ha hecho.
+- Puede equivocarse, sobre todo con modelos pequeños: revisa lo que ha hecho. En una prueba de 6 peticiones en un servidor sin gráfica: `qwen2.5:7b` acertó 4, `3b` 3 y `1.5b` 2.
 
 **Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
 
@@ -382,7 +382,7 @@ Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen
 
 - **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El dictado no depende de la palabra clave.
 - El modelo Vosk pequeño se equivoca con nombres propios e inglés. Añade como alias lo que veas transcrito.
-- `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
+- `qwen2.5:1.5b` y `3b` son pequeños: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
 - Nova no escucha mientras habla. Para interrumpirla, pulsa el micrófono o **Cancelar**.
 - El control de ratón y teclado no funciona con la sesión bloqueada ni sobre ventanas de administrador (salvo que Nova también lo sea, cosa no recomendada).
 - El instalador no está firmado; Windows SmartScreen o el antivirus pueden avisar. No incluye Ollama.
@@ -426,7 +426,7 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | Síntoma | Qué hacer |
 |---|---|
 | «No se encontró Ollama» | Instálalo o indica `ollama.exe` en **Configuración → IA local** |
-| «Falta el modelo» | `ollama pull qwen2.5:1.5b` |
+| «Falta el modelo» | `ollama pull qwen2.5:3b` |
 | Error del modelo de voz | Repite el paso 3 o revisa la carpeta configurada |
 | No oye nada | Elige el micrófono y revisa los permisos de Windows |
 | Falla `pip install` | Comprueba `.\.venv\Scripts\python.exe --version`: debe ser 3.11 de 64 bits |

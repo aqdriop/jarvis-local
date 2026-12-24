@@ -28,7 +28,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False},
     "ollama": {
         "url": "http://localhost:11434",
-        "modelo": "qwen2.5:1.5b",
+        "modelo": "qwen2.5:3b",
         "modelo_vision": "qwen2.5vl:3b",
         "ruta": "",
         "tiempo_inicio_s": 30,
