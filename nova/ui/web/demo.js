@@ -28,7 +28,7 @@ window.NovaDemo = (() => {
   const config = {
     archivos: { permiso_protegidas: 'preguntar' },
     interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
-    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:1.5b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
+    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:3b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true },
     voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9, idioma: 'es', oido: 'small', voz_natural: 'es_ES-davefx-medium' },
     sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true },
     aplicaciones: { vscode: { nombre: 'VS Code', alias: ['vs code'], rutas: ['Code.exe'], proceso: 'Code.exe' } },

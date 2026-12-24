@@ -13,7 +13,7 @@ class ConfigTests(unittest.TestCase):
     def test_shipped_config_is_valid(self):
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         self.assertEqual(validate_config(data), [])
-        self.assertEqual(data["ollama"]["modelo"], "qwen2.5:1.5b")
+        self.assertEqual(data["ollama"]["modelo"], "qwen2.5:3b")
 
     def test_save_is_persistent(self):
         manager = temp_config(self)

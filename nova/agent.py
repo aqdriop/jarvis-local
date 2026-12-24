@@ -345,8 +345,9 @@ class Agent:
 
 def _announces(reply: str) -> bool:
     """Se ha quedado a medias: dice que va a hacer algo en vez de hacerlo."""
-    return bool(re.search(r"\b(?:voy a|proceder[eé]|"
-                          r"(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé])\b", reply, re.I)) and not reply.rstrip().endswith("?")
+    future = (r"\b(?:voy a|proceder[eé]|"
+              r"(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé])\b")
+    return bool(re.search(future, reply, re.I)) and not reply.rstrip().endswith("?")
 
 
 def _ignored_tools(request: str, reply: str) -> bool:

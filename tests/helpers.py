@@ -29,7 +29,7 @@ class FakeOllama:
     """Servidor HTTP mínimo que imita /api/tags, /api/chat y /api/pull."""
 
     def __init__(self):
-        self.models = [{"name": "qwen2.5:1.5b"}]
+        self.models = [{"name": "qwen2.5:3b"}]
         self.replies: list[str] = []
         self.requests: list[tuple[str, dict]] = []
         self.delay = 0.0
