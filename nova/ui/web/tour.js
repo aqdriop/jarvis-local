@@ -14,12 +14,14 @@ window.NovaTour = (() => {
     { view: 'settings', tab: 'ia', target: '#modelPresets', title: 'Elige mi cerebro', text: 'Un modelo mayor responde mejor y ocupa más memoria. Todo funciona en tu equipo.' },
     { view: 'settings', tab: 'voz', target: '#tabs', title: 'A tu gusto', text: 'Micrófono, voz, aplicaciones, webs, macros y apariencia.' },
     { view: 'home', target: '#openWorkspace', title: 'Mi taller', text: 'Toca mi logo (también mientras pienso) y verás mi razonamiento, las carpetas y archivos según los creo y la terminal.' },
+    { view: 'settings', tab: 'memory', target: '#style', title: 'Personalidad y memoria', text: 'Dime cómo quieres que te hable o qué quieres que recuerde. También en otros idiomas: el de los menús se cambia en Apariencia.' },
     { view: 'history', target: '#history', title: 'Historial', text: 'Lo que has pedido y qué pasó. Consultarlo nunca repite nada.' },
     { view: 'updates', target: '#updates', title: 'Actualizaciones', text: 'Aquí verás cada novedad y cada parche explicados.' },
     { view: 'home', title: '¡Todo listo! 🚀', text: 'Di, escribe o graba. Yo me encargo.', last: true },
   ];
   const COLORS = ['#22e4ff', '#8b5cf6', '#ff3fb4', '#34f5a5', '#ffc857'];
   const $ = (id) => document.getElementById(id);
+  const t = (...args) => window.NovaI18n.t(...args);
   let running = null;
 
   function play(show) {
@@ -178,18 +180,19 @@ window.NovaTour = (() => {
       const step = STEPS[index];
       show(step.view);
       if (step.tab) window.nova.showTab(step.tab);
-      $('tourCount').textContent = `${index + 1} de ${STEPS.length}`;
-      $('tourTitle').setAttribute('aria-label', step.title);
-      $('tourTitle').replaceChildren(...step.title.split(' ').flatMap((word, w) => {
+      $('tourCount').textContent = t('{0} de {1}', index + 1, STEPS.length);
+      const title = t(step.title);
+      $('tourTitle').setAttribute('aria-label', title);
+      $('tourTitle').replaceChildren(...title.split(' ').flatMap((word, w) => {
         const span = document.createElement('span');
         span.textContent = word;
         span.style.animationDelay = `${w * 90}ms`;
         return [span, ' '];
       }));
       flash = 1;
-      $('tourText').textContent = step.text;
+      $('tourText').textContent = t(step.text);
       $('tourBack').disabled = index === 0;
-      $('tourNext').textContent = step.last ? '¡Empezar!' : 'Siguiente';
+      $('tourNext').textContent = step.last ? t('¡Empezar!') : t('Siguiente');
       $('tourSkip').hidden = Boolean(step.last);
       $('tourDots').replaceChildren(...STEPS.map((_, i) => Object.assign(document.createElement('i'), { className: i === index ? 'on' : '' })));
       card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');

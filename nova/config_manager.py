@@ -25,8 +25,12 @@ CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "archivos": {"permiso_protegidas": "preguntar"},  # preguntar, prohibir o sin_preguntar
-    "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False},
+    "archivos": {
+        "permiso_protegidas": "preguntar",  # preguntar, prohibir o sin_preguntar
+        "powershell_sin_preguntar": False,
+    },
+    "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False, "idioma": "es",
+                 "segundo_plano": False},  # al cerrar, seguir junto al reloj
     "ollama": {
         "url": "http://localhost:11434",
         "modelo": "qwen2.5:3b",
@@ -35,6 +39,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "tiempo_inicio_s": 30,
         "confirmar_acciones_ia": True,
         "ordenes_rapidas": False,  # reglas fijas al instante, sin pensar
+        "estilo": "",  # forma de hablar pedida por el usuario
     },
     "voz": {
         "microfono": "",
@@ -55,6 +60,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",
         "paso_volumen": 10,
         "confirmar_cierre": True,
+        "iniciar_con_windows": False,
     },
     "aplicaciones": {
         "vscode": {
@@ -195,6 +201,14 @@ def validate_config(cfg: dict) -> list[str]:
     ollama, voz, sistema = cfg["ollama"], cfg["voz"], cfg["sistema"]
     if cfg["archivos"].get("permiso_protegidas") not in PERMISSION_MODES:
         errors.append("archivos.permiso_protegidas debe ser preguntar, prohibir o sin_preguntar.")
+    if not isinstance(ollama.get("estilo"), str) or len(ollama["estilo"]) > 200:
+        errors.append("ollama.estilo debe ser un texto de 200 caracteres como mucho.")
+    if cfg["interfaz"].get("idioma") not in ("es", "en", "de", "fr"):
+        errors.append("interfaz.idioma debe ser es, en, de o fr.")
+    for section, key in (("archivos", "powershell_sin_preguntar"), ("interfaz", "segundo_plano"),
+                         ("sistema", "iniciar_con_windows")):
+        if not isinstance(cfg[section].get(key), bool):
+            errors.append(f"{section}.{key} debe ser verdadero o falso.")
     if not isinstance(ollama.get("url"), str) or not is_loopback_url(ollama["url"]):
         errors.append("ollama.url debe apuntar a este equipo (http://localhost:PUERTO).")
     if not isinstance(ollama.get("modelo"), str) or not ollama["modelo"].strip():

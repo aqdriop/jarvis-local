@@ -7,7 +7,7 @@ import re
 import threading
 from datetime import datetime
 
-from . import files, natural, ollama_client
+from . import files, natural, ollama_client, win32
 from .actions import ActionError, SystemActions
 from .agenda import Agenda
 from .agent import TOOLS, Agent
@@ -16,6 +16,7 @@ from .events import ConfirmRequest, EventBus
 from .history import History
 from .hotkey import Hotkey
 from .macro_engine import MacroCancelled, MacroError, MacroRunner
+from .memory import Memory
 from .rules import Intent, RuleEngine, normalize
 from .voice import Speaker, VoiceListener
 
@@ -72,6 +73,7 @@ class Assistant:
         self.speaker = None
         self.listener = None
         self.agent = Agent(self)
+        self.memory = Memory(self.files.data_dir / "memoria.json", lambda: events.emit("memory"))
         self.hotkey: Hotkey | None = None
         self.agenda = Agenda(self.files.data_dir / "agenda.json", self._remind, self._routine,
                              lambda: events.emit("agenda"))
@@ -278,6 +280,12 @@ class Assistant:
 
     def apply_settings(self, previous: dict) -> None:
         current = self.config.snapshot()
+        autostart = current["sistema"]["iniciar_con_windows"]
+        if previous["sistema"]["iniciar_con_windows"] != autostart:
+            try:
+                win32.set_autostart(autostart)
+            except OSError as exc:
+                self.log(f"No se pudo cambiar el arranque con Windows: {exc}", "error")
         keys = ("url", "ruta", "tiempo_inicio_s")
         if any(previous["ollama"][k] != current["ollama"][k] for k in keys):
             old = self.server

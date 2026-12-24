@@ -41,12 +41,13 @@ VOICE_TEXT = {
 }
 # Claves que la página puede modificar en cada sección.
 EDITABLE = {
-    "archivos": {"permiso_protegidas"},
+    "archivos": {"permiso_protegidas", "powershell_sin_preguntar"},
     "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
             "velocidad", "volumen", "escucha_continua", "respuesta_hablada", "idioma", "oido", "voz_natural", "atajo"},
-    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia", "ordenes_rapidas"},
-    "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
-    "interfaz": {"intro", "animaciones", "tutorial_visto"},
+    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia", "ordenes_rapidas",
+               "estilo"},
+    "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre", "iniciar_con_windows"},
+    "interfaz": {"intro", "animaciones", "tutorial_visto", "idioma", "segundo_plano"},
 }
 
 
@@ -76,7 +77,7 @@ class Api:
             self._assistant.start()
             self.refresh_devices()
         return {"version": __version__, "config": self._config.snapshot(),
-                "history": self._assistant.history.entries(200)}
+                "history": self._assistant.history.entries(200), "hidden": bool(getattr(self._host, "hidden", False))}
 
     def poll(self) -> list:
         """Espera (hasta 1 s) y devuelve los sucesos pendientes para pintarlos."""
@@ -154,7 +155,8 @@ class Api:
             self._events.emit("dictation_end")
 
     def dictate(self, text: str, heard: str, selected: int | None = None) -> dict:
-        return dictation.apply(str(text), str(heard), None if selected is None else int(selected))
+        return dictation.apply(str(text), str(heard), None if selected is None else int(selected),
+                               self._config.section("voz")["idioma"])
 
     def undo(self) -> None:
         self._assistant.submit("deshaz", "interfaz")
@@ -353,6 +355,23 @@ class Api:
         """La página solo llama aquí después de que el usuario confirme."""
         if str(model).strip():
             self._assistant.pull_model(str(model).strip())
+
+    # --- Memoria ----------------------------------------------------------------
+    def memory(self) -> list:
+        return self._assistant.memory.facts()
+
+    def add_memory(self, fact: str) -> dict:
+        return self._memory_change(lambda memory: memory.add(str(fact)))
+
+    def delete_memory(self, fact: str) -> dict:
+        return self._memory_change(lambda memory: memory.remove(str(fact)))
+
+    def _memory_change(self, change) -> dict:
+        try:
+            change(self._assistant.memory)
+        except (ValueError, OSError) as exc:
+            return _fail(str(exc))
+        return {"ok": True}
 
     # --- Agenda ---------------------------------------------------------------
     def agenda(self) -> dict:

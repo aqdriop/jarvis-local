@@ -60,6 +60,26 @@ def launch():
     return f"abre ventana, crea config.json y cierra con código {process.returncode}; log={text()!r}"
 
 
+def launch_hidden():
+    process = subprocess.Popen([str(EXE), "--oculta"], cwd=tempfile.gettempdir())
+    try:
+        time.sleep(15)
+        assert process.poll() is None and not window_of_nova(), "debía arrancar escondida"
+        subprocess.run([str(EXE)], cwd=tempfile.gettempdir(), check=True, timeout=60)
+        for _ in range(30):
+            if window_of_nova():
+                break
+            time.sleep(1)
+        log = TARGET / "datos" / "nova.log"
+        text = log.read_text("utf-8") if log.exists() else ""
+        assert window_of_nova() and "Traceback" not in text, text or "no se mostró"
+        return "el .exe arranca escondido junto al reloj y abrirlo otra vez lo muestra"
+    finally:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        process.wait(30)
+        time.sleep(3)
+
+
 def upgrade_keeps_data():
     path = TARGET / "config.json"
     config = json.loads(path.read_text("utf-8"))
@@ -83,6 +103,7 @@ def uninstall():
 check("instalar", install)
 check("diagnóstico del .exe", diagnose)
 check("abrir y cerrar", launch)
+check("escondida junto al reloj", launch_hidden)
 check("actualizar", upgrade_keeps_data)
 check("desinstalar", uninstall)
 finish("e2e-exe")

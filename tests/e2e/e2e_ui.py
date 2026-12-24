@@ -56,7 +56,7 @@ def ui():
     config.save(data)
     events = EventBus()
     assistant = Assistant(config, events, History(work / "historial.jsonl"))
-    window, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
+    window, _, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
     failures, results = [], {}
 
     def js(code):

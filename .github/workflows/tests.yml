@@ -39,6 +39,9 @@ jobs:
       - name: Voz
         if: always()
         run: python tests/e2e/e2e_voz.py
+      - name: Icono junto al reloj
+        if: always()
+        run: python tests/e2e/e2e_bandeja.py
       - name: Instalar Ollama
         if: always()
         shell: bash

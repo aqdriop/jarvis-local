@@ -9,6 +9,7 @@
     node.append(...children);
     return node;
   };
+  const t = window.NovaI18n.t;
   const split = (text, sep) => text.split(sep).map((s) => s.trim()).filter(Boolean);
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -20,16 +21,23 @@
   const STATUS = { ok: 'var(--green)', error: 'var(--red)', cancelado: 'var(--amber)', 'aclaración': 'var(--cyan)' };
   const PALETTE = [['#22e4ff', '#3b6cff'], ['#8b5cf6', '#ff3fb4'], ['#ff7a1f', '#ff3f6c'], ['#34f5a5', '#0ea5e9'], ['#ffc857', '#ff7a1f']];
   const DEFAULT_MIC = 'Predeterminado del sistema', AUTO_VOICE = 'Automática (español)', NEW = '(nuevo)';
+  const EXAMPLES = {
+    es: '«borra la última palabra», «cambia casa por caza», «borrar todo»',
+    en: '«delete the last word», «change cat to hat», «delete everything»',
+    de: '«lösche das letzte Wort», «ersetze Haus durch Maus», «alles löschen»',
+    fr: '«efface le dernier mot», «remplace chat par chien», «efface tout»',
+  };
+  const locale = () => ({ es: 'es-ES', en: 'en-GB', de: 'de-DE', fr: 'fr-FR' })[window.NovaI18n.language];
 
   // ---- Utilidades -----------------------------------------------------------
   function toast(message, error = false) {
-    const node = el('div', { className: 'toast' + (error ? ' error' : ''), textContent: message });
+    const node = el('div', { className: 'toast' + (error ? ' error' : ''), textContent: t(message) });
     $('toasts').append(node);
     setTimeout(() => node.remove(), error ? 7000 : 3000);
   }
 
   function options(select, values, current) {
-    select.replaceChildren(...values.map((v) => el('option', { textContent: v, value: v })));
+    select.replaceChildren(...values.map((v) => el('option', { textContent: t(v), value: v })));
     select.value = values.includes(current) ? current : values[0];
   }
 
@@ -44,9 +52,9 @@
     const item = confirms[0];
     $('modal').hidden = !item;
     if (!item) return;
-    $('modalTitle').textContent = item.title;
+    $('modalTitle').textContent = t(item.title);
     $('modalText').textContent = item.message;
-    $('modalYes').textContent = item.yes || 'Confirmar';
+    $('modalYes').textContent = t(item.yes || 'Confirmar');
     $('modalNo').focus(); // por defecto, lo seguro
     // Evita aceptar con un clic o una tecla que iban dirigidos a otra cosa.
     $('modalYes').disabled = true;
@@ -59,11 +67,11 @@
   }
 
   // ---- Chat -----------------------------------------------------------------
-  const stamp = () => new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const stamp = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   function scrollChat() { $('chat').scrollTop = $('chat').scrollHeight; }
   // Toda burbuja de Nova lleva su foto: al tocarla se abre el taller.
   function avatar() {
-    const button = el('button', { type: 'button', className: 'avatar', title: 'Ver cómo trabajo', onclick: () => window.NovaWorkspace.open() });
+    const button = el('button', { type: 'button', className: 'avatar', title: t('Ver cómo trabajo'), onclick: () => window.NovaWorkspace.open() });
     button.innerHTML = '<svg><use href="#logo"/></svg>';
     return button;
   }
@@ -84,7 +92,7 @@
   function setBusy(busy) {
     if (busy && !typing) {
       typing = el('div', { className: 'msg nova thinking', onclick: () => window.NovaWorkspace.open() }, avatar(),
-        el('span', { className: 'typing' }, el('i'), el('i'), el('i')), el('small', { textContent: 'Pensando… tócame para verlo' }));
+        el('span', { className: 'typing' }, el('i'), el('i'), el('i')), el('small', { textContent: t('Pensando… tócame para verlo') }));
       $('chat').append(typing);
       scrollChat();
     } else if (!busy && typing) { typing.remove(); typing = null; }
@@ -93,7 +101,7 @@
   function addTerminal(command, output, status) {
     window.NovaWorkspace.terminal(command, output, status);
     if (!terminalBlock || !terminalBlock.isConnected) {
-      terminalBlock = el('div', { className: 'term console' }, el('div', { className: 'term-bar' }, el('i'), el('i'), el('i'), el('b', { textContent: 'Terminal' })));
+      terminalBlock = el('div', { className: 'term console' }, el('div', { className: 'term-bar' }, el('i'), el('i'), el('i'), el('b', { textContent: t('Terminal') })));
       append(terminalBlock);
     }
     const short = (text) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
@@ -114,7 +122,7 @@
     if (selectedWord !== null && selectedWord >= words.length) selectedWord = null;
     $('words').replaceChildren(...words.map((word, index) => el('span', { className: 'word' + (index === selectedWord ? ' selected' : '') },
       el('button', { type: 'button', textContent: word, onclick: () => selectWord(index) }),
-      el('button', { type: 'button', textContent: '✕', title: `Borrar «${word}»`, onclick: () => removeWord(index) }))));
+      el('button', { type: 'button', textContent: '✕', title: t('Borrar «{0}»', word), onclick: () => removeWord(index) }))));
     $('words').scrollTop = $('words').scrollHeight;
   }
   function setText(text) {
@@ -143,14 +151,14 @@
     sending = false;
     selectedWord = null;
     $('dictationNote').textContent = '';
-    $('dictationState').textContent = 'Dictando';
+    $('dictationState').textContent = t('Dictando');
     $('dictation').hidden = false;
     renderWords();
   }
   function finishDictation() {
     if (sending) return;
     sending = true;
-    $('dictationState').textContent = 'Enviando…';
+    $('dictationState').textContent = t('Enviando…');
     api.stop_dictation();
   }
   function closeDictation() {
@@ -191,22 +199,22 @@
 
   // ---- Modelos ------------------------------------------------------------------
   async function downloadModel(model, extra = '') {
-    if (model && await ask('Descargar modelo', `Se descargará «${model}» desde el registro de Ollama (necesita Internet y puede ocupar varios GB).${extra}`, 'Descargar')) api.pull_model(model);
+    if (model && await ask('Descargar modelo', t('Se descargará «{0}» desde el registro de Ollama (necesita Internet y puede ocupar varios GB).', model) + (extra && ` ${t(extra)}`), 'Descargar')) api.pull_model(model);
   }
   async function choosePreset(model) {
     const result = await api.save_settings({ ollama: { modelo: model } });
-    if (!(await committed(result, `Modelo elegido: ${model}`))) return;
+    if (!(await committed(result, t('Modelo elegido: {0}', model)))) return;
     const installed = [...$('models').options].map((o) => o.value);
-    if (!installed.includes(model)) downloadModel(model, ' Si ya lo tienes, cancela.');
+    if (!installed.includes(model)) downloadModel(model, 'Si ya lo tienes, cancela.');
   }
 
   // ---- Actualizaciones ---------------------------------------------------------
   function renderUpdates(entries) {
     $('updates').replaceChildren(...(entries.length ? entries.map((entry) => el('article', { className: 'update glass ' + (entry.tipo === 'parche' ? 'patch' : 'feature') },
-      el('small', {}, el('b', { textContent: entry.tipo === 'parche' ? 'Parche' : 'Actualización' }), ` · ${entry.fecha}`),
+      el('small', {}, el('b', { textContent: t(entry.tipo === 'parche' ? 'Parche' : 'Actualización') }), ` · ${entry.fecha}`),
       el('h3', { textContent: entry.titulo }),
       el('ul', {}, ...entry.detalles.map((detail) => el('li', { textContent: detail })))))
-      : [el('p', { className: 'muted', textContent: 'Todavía no hay notas publicadas.' })]));
+      : [el('p', { className: 'muted', textContent: t('Todavía no hay notas publicadas.') })]));
   }
 
   // ---- Accesos y macros -------------------------------------------------------
@@ -216,7 +224,7 @@
       const tile = el('button', { className: 'tile glass', onclick: () => api.shortcut(index) },
         el('i', { textContent: item.etiqueta.slice(0, 1).toUpperCase() }),
         el('b', { textContent: item.etiqueta }),
-        el('small', { textContent: item.tipo === 'app' ? 'Aplicación' : 'Web' }));
+        el('small', { textContent: t(item.tipo === 'app' ? 'Aplicación' : 'Web') }));
       tile.style.setProperty('--a', a);
       tile.style.setProperty('--b', b);
       tile.style.animationDelay = `${index * 60}ms`;
@@ -226,21 +234,19 @@
       el('div', { className: 'macro glass' }, el('b', { textContent: macro.nombre }),
         el('p', { textContent: macro.descripcion || '' }),
         el('div', { className: 'inline' },
-          el('button', { className: 'primary', textContent: '▶ Ejecutar', onclick: () => api.run_macro(key) }),
-          el('button', { textContent: 'Ver pasos', onclick: () => preview(key) }),
-          el('button', { textContent: '✕', title: 'Eliminar macro', className: 'danger', onclick: () => removeMacro(key) })))));
+          el('button', { className: 'primary', textContent: t('▶ Ejecutar'), onclick: () => api.run_macro(key) }),
+          el('button', { textContent: t('Ver pasos'), onclick: () => preview(key) }),
+          el('button', { textContent: '✕', title: t('Eliminar macro'), className: 'danger', onclick: () => removeMacro(key) })))));
   }
   async function removeMacro(key) {
-    if (await ask('Eliminar macro', `¿Eliminar «${config.macros[key].nombre}»?`, 'Eliminar')) {
+    if (await ask('Eliminar macro', t('¿Eliminar «{0}»?', config.macros[key].nombre), 'Eliminar')) {
       committed(await api.delete_macro(key), 'Macro eliminada.');
     }
   }
 
   // ---- Grabación ----------------------------------------------------------------
   async function record() {
-    const ok = await ask('Grabar una macro', 'Nova se minimizará y apuntará tus clics, los movimientos del ratón y '
-      + 'lo que teclees.\n\nPara terminar pulsa Ctrl + Mayús + F9, o vuelve a Nova y pulsa «Terminar grabación».'
-      + '\n\nNo escribas contraseñas: lo grabado se guarda como texto en tu equipo.', 'Empezar a grabar');
+    const ok = await ask('Grabar una macro', t('Nova se minimizará y apuntará tus clics, los movimientos del ratón y lo que teclees. Para terminar pulsa Ctrl + Mayús + F9, o vuelve a Nova y pulsa «Terminar grabación». No escribas contraseñas: lo grabado se guarda como texto en tu equipo.'), 'Empezar a grabar');
     if (!ok) return;
     $('recording').hidden = false;
     const result = await api.start_recording();
@@ -250,8 +256,8 @@
     $('recording').hidden = true;
     if (!steps.length) { api.discard_recording(); toast('No se ha grabado ningún paso.', true); return; }
     show('quick');
-    $('recordedName').value = `Mi macro ${Object.keys(config.macros).length + 1}`;
-    $('recordedInfo').textContent = `${steps.length} pasos` + (reason === 'limite' ? ' · se alcanzó el límite de grabación' : '');
+    $('recordedName').value = t('Mi macro {0}', Object.keys(config.macros).length + 1);
+    $('recordedInfo').textContent = t('{0} pasos', steps.length) + (reason === 'limite' ? ` · ${t('se alcanzó el límite de grabación')}` : '');
     $('recordedSteps').replaceChildren(...steps.map((text) => el('li', { textContent: text })));
     $('recorded').hidden = false;
     $('recordedName').select();
@@ -264,7 +270,7 @@
     const steps = await api.preview_macro(key);
     $('runTitle').textContent = config.macros[key].nombre;
     $('progressBar').style.width = '0';
-    $('progressText').textContent = `${steps.length} pasos`;
+    $('progressText').textContent = t('{0} pasos', steps.length);
     renderSteps(steps.map((s) => (s.critical ? '⚠ ' : '') + s.text), steps.map((s) => s.critical));
   }
   function renderSteps(texts, critical = []) {
@@ -272,15 +278,15 @@
       el('li', { className: critical[i] ? 'critical' : '', textContent: `${i + 1}. ${text}` })));
   }
   async function macroProgress(key, index, total, text, state) {
-    $('runTitle').textContent = config.macros[key]?.nombre || 'Macro';
+    $('runTitle').textContent = config.macros[key]?.nombre || t('Macro');
     if (index === 1 && state === 'en curso') $('steps').replaceChildren();
     while ($('steps').children.length < index) $('steps').append(el('li'));
     const item = $('steps').children[index - 1];
-    item.textContent = `${index}. ${text} — ${state}`;
+    item.textContent = `${index}. ${text} — ${t(state)}`;
     item.dataset.state = state;
     item.scrollIntoView({ block: 'nearest' });
     $('progressBar').style.width = `${(state === 'hecho' ? index : index - 1) / total * 100}%`;
-    $('progressText').textContent = `Paso ${index} de ${total}`;
+    $('progressText').textContent = t('Paso {0} de {1}', index, total);
   }
 
   // ---- Historial ---------------------------------------------------------------
@@ -288,13 +294,13 @@
     const list = history.filter((e) => historyFilter === 'all' || e.estado === 'error');
     $('history').replaceChildren(...(list.length ? list.map((e, i) => {
       const node = el('div', { className: 'entry glass' },
-        el('small', {}, `${e.fecha} · ${e.origen} · `, el('b', { textContent: e.estado })),
+        el('small', {}, `${e.fecha} · ${t(e.origen)} · `, el('b', { textContent: t(e.estado) })),
         el('div', { className: 'cmd', textContent: e.comando }),
         el('div', { className: 'muted', textContent: e.resultado }));
       node.style.setProperty('--c', STATUS[e.estado] || 'var(--muted)');
       node.style.animationDelay = `${Math.min(i, 12) * 45}ms`;
       return node;
-    }) : [el('p', { className: 'muted', textContent: 'No hay entradas.' })]));
+    }) : [el('p', { className: 'muted', textContent: t('No hay entradas.') })]));
   }
 
   // ---- Configuración ----------------------------------------------------------
@@ -305,7 +311,7 @@
     if (voz.voz_tts && !voiceList.some(([id, name]) => id === voz.voz_tts || name === voz.voz_tts)) {
       voiceList.push([voz.voz_tts, 'Voz guardada (no instalada)']);
     }
-    $('voice').replaceChildren(...voiceList.map(([id, name]) => el('option', { value: id, textContent: name })));
+    $('voice').replaceChildren(...voiceList.map(([id, name]) => el('option', { value: id, textContent: t(name) })));
     $('voice').value = (voiceList.find(([id, name]) => id === voz.voz_tts || name === voz.voz_tts) || voiceList[0])[0];
     const values = {
       vosk: voz.ruta_modelo_vosk, wake: voz.palabra_clave, variants: voz.variantes_palabra_clave.join(', '),
@@ -318,6 +324,12 @@
     $('introSwitch').checked = interfaz.intro;
     $('animSwitch').checked = interfaz.animaciones;
     $('protectedMode').value = config.archivos.permiso_protegidas;
+    $('shellFree').checked = config.archivos.powershell_sin_preguntar;
+    $('style').value = ollama.estilo;
+    $('uiLanguage').value = interfaz.idioma;
+    $('autostart').checked = sistema.iniciar_con_windows;
+    $('background').checked = interfaz.segundo_plano;
+    renderMemory();
     showSliders();
     fillNatural();
     $('webRows').replaceChildren(...Object.entries(config.webs).map(([key, web]) =>
@@ -329,9 +341,9 @@
   async function fillNatural() {
     const found = await api.natural_options();
     const { idioma, voz_natural: voice, oido } = config.voz;
-    const mark = (name, ready) => `${name}${ready ? ' ✔ descargado' : ''}`;
+    const mark = (name, ready) => `${t(name)}${ready ? ` ✔ ${t('descargado')}` : ''}`;
     const list = (id, items, value) => {
-      $(id).replaceChildren(...items.map(([v, name]) => el('option', { value: v, textContent: name })));
+      $(id).replaceChildren(...items.map(([v, name]) => el('option', { value: v, textContent: t(name) })));
       $(id).value = value;
     };
     const voicesFor = (language, chosen) => {
@@ -352,12 +364,12 @@
     $('rateOut').textContent = $('rate').value;
     $('volOut').textContent = `${Math.round($('volume').value * 100)} %`;
   }
-  const field = (value, placeholder) => el('input', { value, placeholder, title: placeholder });
-  const remover = () => el('button', { textContent: '✕', className: 'danger', title: 'Quitar', onclick: (e) => e.target.parentNode.remove() });
+  const field = (value, placeholder) => el('input', { value, placeholder: t(placeholder), title: t(placeholder) });
+  const remover = () => el('button', { textContent: '✕', className: 'danger', title: t('Quitar'), onclick: (e) => e.target.parentNode.remove() });
   const webRow = (key = '', name = '', alias = '', url = 'https://') =>
     el('div', {}, field(key, 'identificador'), field(name, 'nombre'), field(alias, 'alias, alias'), field(url, 'https://…'), remover());
   function shortcutRow(label = '', type = 'app', target = '') {
-    const select = el('select', { title: 'tipo' });
+    const select = el('select', { title: t('tipo') });
     options(select, ['app', 'web'], type);
     return el('div', {}, field(label, 'etiqueta'), select, field(target, 'identificador'), remover());
   }
@@ -376,7 +388,7 @@
     $('appProcess').value = app.proceso || '';
   }
   function loadMacro(key) {
-    const macro = config.macros[key] || { nombre: 'Mi macro', descripcion: '', confirmar_inicio: true, pasos: [{ accion: 'captura' }] };
+    const macro = config.macros[key] || { nombre: t('Mi macro {0}', 1), descripcion: '', confirmar_inicio: true, pasos: [{ accion: 'captura' }] };
     $('macroKey').value = key === NEW ? '' : key;
     $('macroJson').value = JSON.stringify(macro, null, 2);
   }
@@ -387,7 +399,9 @@
     $('wakeSwitch').checked = config.voz.escucha_continua;
     $('speechSwitch').checked = config.voz.respuesta_hablada;
     const word = config.voz.palabra_clave;
-    $('wakeLabel').textContent = `Escucha continua con «${word[0].toUpperCase() + word.slice(1)}»`;
+    $('wakeLabel').textContent = t('Escucha continua con «{0}»', word[0].toUpperCase() + word.slice(1));
+    $('dictationExamples').textContent = EXAMPLES[config.voz.idioma];
+    window.NovaI18n.set(config.interfaz.idioma);
     renderQuick();
   }
   async function committed(result, message) {
@@ -400,9 +414,13 @@
   async function save() {
     const mode = $('protectedMode').value;
     if (mode === 'sin_preguntar' && config.archivos.permiso_protegidas !== mode && !(await ask('Sin preguntar en carpetas protegidas',
-      'Nova podrá crear, cambiar y eliminar en carpetas protegidas sin pedirte permiso. Un error al entenderte puede '
-      + 'estropear programas o Windows.\n\n¿Activarlo?', 'Activar'))) {
+      t('Nova podrá crear, cambiar y eliminar en carpetas protegidas sin pedirte permiso. Un error al entenderte puede estropear programas o Windows. ¿Activarlo?'), 'Activar'))) {
       $('protectedMode').value = config.archivos.permiso_protegidas;
+      return false;
+    }
+    if ($('shellFree').checked && !config.archivos.powershell_sin_preguntar && !(await ask('PowerShell sin preguntar',
+      t('Nova ejecutará comandos de PowerShell sin enseñártelos antes. Si te entiende mal puede borrar archivos sin vuelta atrás. ¿Activarlo?'), 'Activar'))) {
+      $('shellFree').checked = false;
       return false;
     }
     const webs = {};
@@ -415,7 +433,7 @@
       return { etiqueta: label, tipo: type, destino: target };
     });
     return committed(await api.save_settings({
-      archivos: { permiso_protegidas: mode },
+      archivos: { permiso_protegidas: mode, powershell_sin_preguntar: $('shellFree').checked },
       voz: {
         microfono: $('mic').value === DEFAULT_MIC ? '' : $('mic').value,
         ruta_modelo_vosk: $('vosk').value.trim(), palabra_clave: $('wake').value.trim().toLowerCase(),
@@ -424,19 +442,19 @@
         idioma: $('language').value || config.voz.idioma, voz_natural: $('naturalVoice').value, oido: $('ear').value || config.voz.oido,
         velocidad: Number($('rate').value), volumen: Number($('volume').value),
       },
-      sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked },
+      sistema: { carpeta_capturas: $('captures').value.trim(), paso_volumen: Number($('step').value), confirmar_cierre: $('confirmClose').checked, iniciar_con_windows: $('autostart').checked },
       ollama: {
         modelo: $('model').value.trim(), modelo_vision: $('visionModel').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
-        tiempo_inicio_s: Number($('ollamaTimeout').value), ordenes_rapidas: $('quickOrders').checked,
+        tiempo_inicio_s: Number($('ollamaTimeout').value), ordenes_rapidas: $('quickOrders').checked, estilo: $('style').value.trim(),
       },
-      interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked },
+      interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked, idioma: $('uiLanguage').value, segundo_plano: $('background').checked },
       webs, accesos_rapidos: shortcuts,
     }), 'Configuración guardada.');
   }
 
   async function countdown(message, seconds) {
     for (let s = seconds; s > 0; s--) {
-      $('calibration').value = `${message} en ${s}…`;
+      $('calibration').value = t('{0} en {1}…', t(message), s);
       await wait(1000);
     }
   }
@@ -459,6 +477,8 @@
     busy: (busy) => setBusy(busy),
     terminal: (command, output, status) => addTerminal(command, output, status),
     agenda: () => renderAgenda(),
+    memory: () => renderMemory(),
+    config: (next) => { applyConfig(next); $('style').value = next.ollama.estilo; },
     reminder: (text) => ask('⏰ Aviso', text, 'Entendido'),
     recorded: (steps, reason) => showRecorded(steps, reason),
     dictated: (text) => dictated(text),
@@ -467,25 +487,27 @@
     action: (command, result, status, entry) => {
       $('lastAction').textContent = `${command.slice(0, 100)} → ${result}`;
       $('lastAction').style.color = STATUS[status] || '';
-      addLog(status === 'error' ? 'error' : 'info', `${command.slice(0, 60)}: ${status}`);
+      addLog(status === 'error' ? 'error' : 'info', `${command.slice(0, 60)}: ${t(status)}`);
       if (entry) { history.unshift(entry); history.length = Math.min(history.length, 200); renderHistory(); }
     },
     voice: (state, label, detail) => {
       $('micChip').dataset.state = state;
-      $('micChip').lastElementChild.textContent = label;
+      const word = config.voz.palabra_clave;
+      const shown = state === 'esperando' ? t('Di «{0}»', word[0].toUpperCase() + word.slice(1)) : t(label);
+      $('micChip').lastElementChild.textContent = shown;
       $('orb').dataset.state = state;
-      $('orbText').textContent = state === 'inactivo' ? 'Dictar' : state === 'dictando' ? 'Pulsa para enviar' : label;
+      $('orbText').textContent = state === 'inactivo' ? t('Dictar') : state === 'dictando' ? t('Pulsa para enviar') : shown;
       if (state === 'error' && detail) { addLog('error', detail); addMessage('nova', detail); }
     },
     ollama: (state, label) => {
       $('ollamaChip').dataset.state = state;
-      $('ollamaChip').lastElementChild.textContent = label;
+      $('ollamaChip').lastElementChild.textContent = t(label);
     },
     models: (models, selected) => {
       $('models').replaceChildren(...models.map((m) => el('option', { value: m })));
       const has = models.some((m) => m === selected || m === `${selected}:latest`);
-      $('modelInfo').textContent = `Modelos instalados: ${models.join(', ') || 'ninguno'}.` +
-        (has ? '' : ` Falta «${selected}»: usa «Descargar modelo…».`);
+      $('modelInfo').textContent = t('Modelos instalados: {0}.', models.join(', ') || t('ninguno')) +
+        (has ? '' : ` ${t('Falta «{0}»: usa «Descargar modelo…».', selected)}`);
     },
     pull: (text) => { $('pullStatus').textContent = text; },
     download: (text) => {
@@ -496,7 +518,7 @@
     voices: (list) => {
       voices = list;
       const select = $('voice'), current = config.voz.voz_tts;
-      select.replaceChildren(...[['', AUTO_VOICE], ...voices].map(([id, name]) => el('option', { value: id, textContent: name })));
+      select.replaceChildren(...[['', AUTO_VOICE], ...voices].map(([id, name]) => el('option', { value: id, textContent: t(name) })));
       select.value = ([...voices].find(([id, name]) => id === current || name === current) || [''])[0];
     },
     confirm: (id, title, message) => queueConfirm({ id, title, message, done: (v) => api.answer_confirm(id, v) }),
@@ -575,23 +597,49 @@
   }
   async function renderAgenda() {
     const data = await api.agenda();
-    const empty = (text) => [el('p', { className: 'muted', textContent: text })];
-    const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+    const empty = (text) => [el('p', { className: 'muted', textContent: t(text) })];
+    const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: t(text), onclick, className });
     const routines = data.rutinas.map((r) => el('div', { className: 'macro glass' },
-      el('b', { textContent: r.hora ? `${r.nombre} · cada día a las ${r.hora}` : r.nombre }),
+      el('b', { textContent: r.hora ? t('{0} · cada día a las {1}', r.nombre, r.hora) : r.nombre }),
       el('p', { textContent: r.instrucciones }),
       el('div', { className: 'buttons' },
         button('▶ Hacer ahora', () => { show('home'); api.run_routine(r.nombre); }, 'primary'),
         button('Editar', () => { $('routineName').value = r.nombre; $('routineSteps').value = r.instrucciones; $('routineTime').value = r.hora; }),
         button('Eliminar', async () => {
-          if (await ask('Eliminar rutina', `¿Elimino la rutina «${r.nombre}»?`, 'Eliminar')) agendaDone(await api.delete_routine(r.nombre), 'Rutina eliminada.');
+          if (await ask('Eliminar rutina', t('¿Elimino la rutina «{0}»?', r.nombre), 'Eliminar')) agendaDone(await api.delete_routine(r.nombre), 'Rutina eliminada.');
         }, 'danger'))));
     $('routines').replaceChildren(...(routines.length ? routines : empty('Aún no hay rutinas.')));
     const reminders = data.recordatorios.map((r) => el('div', { className: 'macro glass' },
       el('b', { textContent: r.texto }),
-      el('p', { textContent: new Date(r.cuando).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) + (r.repetir ? ` · ${r.repetir}` : '') }),
+      el('p', { textContent: new Date(r.cuando).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) + (r.repetir ? ` · ${t(r.repetir)}` : '') }),
       button('Eliminar', async () => agendaDone(await api.delete_reminder(r.id), 'Recordatorio eliminado.'), 'danger')));
     $('reminders').replaceChildren(...(reminders.length ? reminders : empty('No hay recordatorios pendientes.')));
+  }
+
+  // ---- Memoria ------------------------------------------------------------------
+  async function renderMemory() {
+    const facts = await api.memory();
+    $('memories').replaceChildren(...(facts.length ? facts.map((fact) => el('div', { className: 'memory' },
+      el('span', { textContent: fact }),
+      el('button', { type: 'button', className: 'danger', textContent: '✕', title: t('Olvidar'), onclick: async () => {
+        await api.delete_memory(fact);
+        renderMemory();
+      } }))) : [el('p', { className: 'muted', textContent: t('Todavía no recuerdo nada.') })]));
+  }
+
+  // Lo que depende del idioma de los menús y se pinta desde aquí.
+  function localize() {
+    renderUpdates(window.NOVEDADES || []);
+    $('suggestions').replaceChildren(...SUGGESTIONS.map((source, i) => {
+      const text = t(source);
+      const b = el('button', { type: 'button', textContent: text, onclick: () => send(text) });
+      b.style.animationDelay = `${i * 70}ms`;
+      return b;
+    }));
+    if (!config) return;
+    renderHistory();
+    renderAgenda();
+    renderMemory();
   }
 
   // ---- Navegación y botones ----------------------------------------------------
@@ -638,12 +686,11 @@
     });
     for (const button of $('modelPresets').children) button.onclick = () => choosePreset(button.dataset.model);
     $('replayTour').onclick = () => startTour();
-    renderUpdates(window.NOVEDADES || []);
-    $('suggestions').replaceChildren(...SUGGESTIONS.map((text, i) => {
-      const b = el('button', { type: 'button', textContent: text, onclick: () => send(text) });
-      b.style.animationDelay = `${i * 70}ms`;
-      return b;
-    }));
+    $('memoryForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const result = await api.add_memory($('memoryText').value);
+      if (result.ok) { e.target.reset(); renderMemory(); } else toast(result.error, true);
+    };
     $('undo').onclick = () => api.undo();
     $('openWorkspace').onclick = () => window.NovaWorkspace.open();
     $('wsAvatar').onclick = () => window.NovaWorkspace.close();
@@ -729,22 +776,26 @@
     bind();
     const state = await api.init();
     history = state.history;
-    $('version').textContent = `v${state.version} · todo se procesa en tu equipo`;
+    window.NovaI18n.set(state.config.interfaz.idioma);
+    window.NovaI18n.onChange(() => { localize(); applyConfig(config); fillSettings(); });
     applyConfig(state.config);
+    localize();
+    $('version').textContent = `v${state.version} · ${t('todo se procesa en tu equipo')}`;
     fillSettings();
     renderHistory();
     stars();
     pump(); // los sucesos se reciben también durante la intro
-    addMessage('nova', 'Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.');
+    addMessage('nova', t('Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.'));
     // Solo manda el interruptor de Nova: muchos Windows tienen las animaciones del sistema apagadas.
-    if (config.interfaz.intro) {
+    // Escondida junto al reloj no se ve ni la intro ni el tutorial (y no avanzarían).
+    if (config.interfaz.intro && !state.hidden) {
       const intro = window.NovaIntro.play(window.NovaDemo?.introOptions);
       document.body.classList.remove('waiting');
       await intro;
       setTimeout(() => document.body.classList.remove('reveal'), 1600);
     }
     document.body.classList.remove('waiting');
-    if (!config.interfaz.tutorial_visto) startTour(); else $('input').focus();
+    if (!config.interfaz.tutorial_visto && !state.hidden) startTour(); else $('input').focus();
   }
 
   function startTour() {

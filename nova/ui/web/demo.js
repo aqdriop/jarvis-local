@@ -26,11 +26,11 @@ window.NovaDemo = (() => {
   }
 
   const config = {
-    archivos: { permiso_protegidas: 'preguntar' },
-    interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour') },
-    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:3b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true, ordenes_rapidas: false },
+    archivos: { permiso_protegidas: 'preguntar', powershell_sin_preguntar: false },
+    interfaz: { intro: !new URLSearchParams(location.search).has('nointro'), animaciones: true, tutorial_visto: new URLSearchParams(location.search).has('notour'), idioma: new URLSearchParams(location.search).get('lang') || 'es', segundo_plano: false },
+    ollama: { url: 'http://localhost:11434', modelo: 'qwen2.5:3b', modelo_vision: 'qwen2.5vl:3b', ruta: '', tiempo_inicio_s: 30, confirmar_acciones_ia: true, ordenes_rapidas: false, estilo: '' },
     voz: { microfono: '', ruta_modelo_vosk: 'models/vosk-model-small-es-0.42', palabra_clave: 'nova', variantes_palabra_clave: ['noba', 'no va'], escucha_continua: false, respuesta_hablada: true, voz_tts: '', velocidad: 180, volumen: 0.9, idioma: 'es', oido: 'small', voz_natural: 'es_ES-davefx-medium', atajo: 'ctrl+alt+n' },
-    sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true },
+    sistema: { carpeta_capturas: '%USERPROFILE%\\Pictures\\Nova AI', paso_volumen: 10, confirmar_cierre: true, iniciar_con_windows: false },
     aplicaciones: { vscode: { nombre: 'VS Code', alias: ['vs code'], rutas: ['Code.exe'], proceso: 'Code.exe' } },
     webs: { youtube: { nombre: 'YouTube', alias: ['youtube'], url: 'https://www.youtube.com' } },
     accesos_rapidos: [{ etiqueta: 'Roblox Studio', tipo: 'app', destino: 'roblox' }, { etiqueta: 'VS Code', tipo: 'app', destino: 'vscode' },
@@ -38,6 +38,7 @@ window.NovaDemo = (() => {
     macros: { nota: { nombre: 'Nota de prueba', descripcion: 'Abre el Bloc de notas y escribe un saludo.', pasos: [{ accion: 'captura' }] } },
   };
   const history = [];
+  const facts = ['Mi carpeta de clase es Documentos/Instituto'];
   const record = (command, result, status) => {
     const entry = { fecha: new Date().toLocaleString('es-ES'), origen: 'demo', comando: command, resultado: result, estado: status };
     emit('action', command, result, status, entry);
@@ -101,6 +102,9 @@ window.NovaDemo = (() => {
     },
     delete_routine: async (name) => { agenda.rutinas = agenda.rutinas.filter((r) => r.nombre !== name); return { ok: true }; },
     run_routine: async (name) => answer(`Haz la rutina «${name}»`),
+    memory: async () => [...facts],
+    add_memory: async (fact) => { facts.push(fact); return { ok: true }; },
+    delete_memory: async (fact) => { facts.splice(facts.indexOf(fact), 1); return { ok: true }; },
     natural_options: async () => ({
       languages: { es: 'español', en: 'inglés', de: 'alemán', fr: 'francés' },
       voices: [['es_ES-davefx-medium', 'David (España)', false], ['en_US-lessac-medium', 'Lessac (EE. UU.)', false]],

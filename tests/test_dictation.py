@@ -31,6 +31,22 @@ class DictationTests(unittest.TestCase):
         for phrase in ("cambia la foto por otra", "borra la palabra perro", "selecciona todos", "borra la carpeta"):
             self.assertEqual(say("mira", phrase)["text"], f"mira {phrase}")
 
+    def test_corrections_in_the_other_languages(self):
+        cases = {
+            "en": ("the cat sleeps", "change cat to hat", "delete the last word", "delete everything", "the hat"),
+            "de": ("das Haus ist groß", "ersetze Haus durch Boot", "lösche das letzte Wort", "alles löschen",
+                   "das Boot ist"),
+            "fr": ("le chat dort", "remplace chat par chien", "efface le dernier mot", "efface tout", "le chien"),
+        }
+        for language, (text, replace, last, clear, expected) in cases.items():
+            state = apply(text, replace, None, language)
+            state = apply(state["text"], last, None, language)
+            self.assertEqual(state["text"], expected, language)
+            self.assertEqual(apply(state["text"], clear, None, language)["text"], "", language)
+        chosen = apply("der Hund bellt", "markiere das Wort Hund", None, "de")
+        self.assertEqual(chosen["selected"], 1)
+        self.assertEqual(apply(chosen["text"], "lösche es", 1, "de")["text"], "der bellt")
+
     def test_bad_selection_is_ignored(self):
         self.assertEqual(apply("hola", "amigo", 7)["text"], "hola amigo")
 

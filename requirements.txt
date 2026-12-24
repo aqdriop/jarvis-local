@@ -11,3 +11,4 @@ opencv-python-headless==4.12.0.88
 pycaw==20251023
 faster-whisper==1.2.1
 piper-tts==1.9.2
+pystray==0.19.5

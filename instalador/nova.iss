@@ -35,5 +35,9 @@ Name: "{autoprograms}\Nova AI"; Filename: "{app}\NovaAI.exe"; WorkingDir: "{app}
 Name: "{autoprograms}\Nova AI - Diagnóstico"; Filename: "{app}\NovaAI.exe"; Parameters: "--diagnostico"; WorkingDir: "{app}"
 Name: "{autodesktop}\Nova AI"; Filename: "{app}\NovaAI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Registry]
+; «Iniciar con Windows» lo activa Nova; al desinstalar se quita.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "NovaAI"; ValueType: none; Flags: uninsdeletevalue dontcreatekey
+
 [Run]
 Filename: "{app}\NovaAI.exe"; Description: "{cm:LaunchProgram,Nova AI}"; Flags: nowait postinstall skipifsilent

@@ -4,6 +4,7 @@ Hace falta Ollama en marcha y el modelo descargado. No toca tus archivos.
 """
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -29,12 +30,21 @@ SCENARIOS = [
     ("ordena los archivos sueltos de mi escritorio: las fotos en una carpeta Fotos y los textos en una carpeta Textos",
      lambda d: (d / "Fotos" / "playa.jpg").is_file() and (d / "Textos" / "lista.txt").is_file()),
     ("borra la carpeta Basura de mi escritorio", lambda d: not (d / "Basura").exists()),
-    ("¿cuánto es 7 por 8?", lambda d: True),
+    ("¿cuánto es 7 por 8?", lambda d: "56" in SAID[0]),
     ("avísame en 20 minutos de sacar la pizza del horno",
      lambda d: any("pizza" in r["texto"].lower() for r in AGENDA()["recordatorios"])),
     ("crea una rutina llamada modo estudio que abra YouTube y ponga el volumen a 20, cada día a las 17:00",
      lambda d: any(r["hora"] == "17:00" for r in AGENDA()["rutinas"])),
+    ("crea en el escritorio una carpeta llamada Tal pero escrita al revés", lambda d: (d / "laT").is_dir()),
+    ("recuerda que mi carpeta de clase es Documentos/Insti", lambda d: any("Insti" in f for f in MEMORY())),
+    ("crea un archivo apuntes.txt con la palabra hola dentro de mi carpeta de clase",
+     lambda d: (d.parent / "documentos" / "Insti" / "apuntes.txt").is_file()),
+    ("a partir de ahora háblame como un pirata", lambda d: "pirata" in STYLE().lower()),
 ]
+VISION = ("mira la imagen cartel.png de mi escritorio y dime qué número pone", lambda d: "482" in SAID[0])
+SAID = [""]
+MEMORY = list  # las pone main()
+STYLE = str
 
 
 def main(model: str) -> int:
@@ -56,9 +66,19 @@ def main(model: str) -> int:
     manager = FileManager(root / "nova" / "datos", root / "nova", known=known, protected=[], home=root / "yo")
     assistant = Assistant(config, events, history, start_voice=False, file_manager=manager)
     passed = 0
-    global AGENDA
-    AGENDA = assistant.agenda.snapshot
-    for text, check in SCENARIOS:
+    global AGENDA, MEMORY, STYLE
+    AGENDA, MEMORY = assistant.agenda.snapshot, assistant.memory.facts
+    STYLE = lambda: config.section("ollama")["estilo"]  # noqa: E731
+    scenarios = list(SCENARIOS)
+    if os.environ.get("NOVA_VISION"):
+        from PIL import Image, ImageDraw, ImageFont
+
+        picture = Image.new("RGB", (800, 400), "white")
+        ImageDraw.Draw(picture).text((200, 100), "482", fill="black", font=ImageFont.load_default(size=200))
+        scenarios.append(VISION)
+    for text, check in scenarios:
+        if (text, check) == VISION:
+            picture.save(desktop / "cartel.png")
         before, started, thinking, commands, said = len(history.entries()), time.monotonic(), [], [], []
         assistant.submit(text)
         while len(history.entries()) == before and time.monotonic() - started < 900:
@@ -71,18 +91,19 @@ def main(model: str) -> int:
                 elif event.name == "terminal":
                     commands.append(f"{event.data[2]}: {event.data[0][:150]!r}")
             time.sleep(0.05)
+        entry = history.entries()[0] if len(history.entries()) > before else {"resultado": "sin terminar"}
+        SAID[0] = entry["resultado"]
         try:
             ok = bool(check(desktop))
         except OSError:
             ok = False
         passed += ok
-        entry = history.entries()[0] if len(history.entries()) > before else {"resultado": "sin terminar"}
         said = entry["resultado"].replace("\n", " ")[:200]
         print(f"{'OK   ' if ok else 'FALLO'} [{model}] {time.monotonic() - started:.0f}s «{text}»")
         for command in commands:
             print(f"        {command}")
         print(f"        → {said}  (pensamiento: {len(''.join(thinking))} caracteres)", flush=True)
-    print(f"RESULTADO {model}: {passed}/{len(SCENARIOS)}")
+    print(f"RESULTADO {model}: {passed}/{len(scenarios)}")
     assistant.shutdown()
     return 0
 

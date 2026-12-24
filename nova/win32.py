@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+import threading
 import time
 from dataclasses import dataclass
 
@@ -308,6 +309,66 @@ def claim_single_instance() -> bool:
         return True
     _instance_mutex = kernel32.CreateMutexW(None, False, "Local\\NovaAI-instancia")
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "NovaAI"
+_show_event = None
+
+
+def autostart_command() -> str:
+    """Cómo arrancar Nova escondida junto al reloj."""
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}" --oculta'
+    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "main.pyw")
+    pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return f'"{pythonw}" "{script}" --oculta'
+
+
+def set_autostart(enabled: bool) -> None:
+    """Solo para este usuario; no necesita permisos de administrador."""
+    if not IS_WINDOWS:
+        return
+    import winreg
+
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+        if enabled:
+            winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, autostart_command())
+        else:
+            try:
+                winreg.DeleteValue(key, RUN_NAME)
+            except FileNotFoundError:
+                pass
+
+
+def _event() -> int:
+    global _show_event
+    if _show_event is None:
+        kernel32.CreateEventW.restype = wintypes.HANDLE
+        kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        _show_event = kernel32.CreateEventW(None, False, False, "Local\\NovaAI-mostrar")
+    return _show_event
+
+
+def ask_running_instance_to_show() -> None:
+    if IS_WINDOWS:
+        kernel32.SetEvent(_event())
+
+
+def on_show_requested(callback, stop) -> None:
+    """Llama a ``callback`` cada vez que se abre Nova estando ya en marcha."""
+    if not IS_WINDOWS:
+        return
+    handle = _event()
+
+    def wait() -> None:
+        while not stop.is_set():
+            if kernel32.WaitForSingleObject(handle, 500) == 0 and not stop.is_set():
+                callback()
+
+    threading.Thread(target=wait, daemon=True, name="mostrar").start()
 
 
 def message_box(text: str, title: str = "Nova AI") -> None:

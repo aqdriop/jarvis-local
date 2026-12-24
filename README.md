@@ -162,11 +162,11 @@ El tutorial se puede saltar con `Esc` y repetir en **Configuración → Aparienc
 
 ### El agente: carpetas, archivos y tu PC
 
-Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un script de Python llamado ejecutador», «ahora llámala Agua», «ordena mis fotos»). No hay frases fijas: el modelo decide los pasos y Nova le da herramientas para listar, buscar, leer, crear, escribir, mover, copiar y eliminar archivos, abrir programas y webs, buscar en internet, cambiar el volumen, hacer capturas, ejecutar macros y, preguntando siempre, lanzar comandos de PowerShell.
+Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un script de Python llamado ejecutador», «ahora llámala Agua», «ordena mis fotos»). No hay frases fijas: el modelo decide los pasos y Nova le da herramientas para listar, buscar, leer, crear, escribir, mover, copiar y eliminar archivos, abrir programas y webs, buscar en internet, cambiar el volumen, hacer capturas, ejecutar macros y, lanzar comandos de PowerShell (preguntando, salvo que lo desactives).
 
 - En el chat aparece una terminal con lo que va haciendo. Toca el logo de Nova para abrir el **Taller**: los pasos, lo que piensa y la terminal en directo.
 - «deshaz» (o el botón) revierte los cambios de archivos de la última petición. No deshace comandos de PowerShell ni lo hecho por macros.
-- Pide confirmación antes de eliminar, sobrescribir, ejecutar PowerShell o una macro, y en carpetas protegidas.
+- Pide confirmación antes de eliminar, sobrescribir, ejecutar PowerShell o una macro, y en carpetas protegidas (PowerShell y las protegidas se pueden configurar).
 - Puede equivocarse, sobre todo con modelos pequeños: revisa lo que ha hecho. En una prueba de 6 peticiones en un servidor sin gráfica: `qwen2.5:7b` acertó 4, `3b` 3 y `1.5b` 2.
 
 **Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
@@ -185,7 +185,32 @@ Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un scri
 - **Idiomas:** español, inglés, alemán y francés para hablar y responder. Fuera del español hace falta el oído mejorado; la interfaz sigue en español.
 - **Visión:** en **Configuración → IA local**, **Descargar visión** (`qwen2.5vl:3b`, unos 3 GB). Después pregunta «¿qué hay en mi pantalla?».
 
-Piper (`piper-tts`) tiene licencia GPL-3.0; tenlo en cuenta si vas a distribuir Nova.
+Piper (`piper-tts`) tiene licencia GPL-3.0 y `pystray` (el icono junto al reloj) LGPL-3.0; tenlo en cuenta si vas a distribuir Nova.
+
+### Personalidad y memoria
+
+- «Háblame como un pirata», «sé muy breve» o «vuelve a hablar normal». También en **Configuración → Memoria**.
+- «Recuerda que mi carpeta de clase es Documentos/Instituto». Se guarda en `datos/memoria.json` y se puede borrar
+  en la misma pestaña. Si Nova acaba de leer un archivo, pide permiso antes de recordar algo.
+
+### Menús en otros idiomas
+
+En **Configuración → Apariencia → Idioma de los menús**: español, inglés, alemán o francés. Los mensajes que genera
+el motor (el detalle de las confirmaciones, errores, pasos de macros y avisos de actividad) siguen en español.
+El idioma **hablado** es otro ajuste, en **Configuración → Voz**; las correcciones del dictado siguen a ese.
+
+### Junto al reloj
+
+En **Configuración → Apariencia**, ambas opciones desactivadas por defecto:
+
+- **Iniciar con Windows**: arranca escondida. Un aviso o una confirmación muestran la ventana.
+- **Al cerrar la ventana, seguir junto al reloj**. Para salir, botón derecho en el icono → **Salir**.
+
+### PowerShell sin preguntar
+
+**Configuración → Archivos**. Desactivado por defecto. Si se activa, los comandos se ejecutan sin confirmación,
+salvo cuando en esa petición Nova haya leído archivos, carpetas o la pantalla. Con las carpetas protegidas
+en «Prohibido», PowerShell queda desactivado.
 
 ### Elegir el modelo de IA
 

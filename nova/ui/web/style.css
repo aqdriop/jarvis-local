@@ -430,3 +430,13 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 .agenda-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
 #routines .macro p { white-space: pre-wrap; overflow-wrap: anywhere; }
 #routines .buttons, #reminders .buttons { margin-top: 6px; }
+
+/* Memoria */
+#memories { max-height: 14rem; overflow: auto; }
+.rows > div.memory { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.memory span { overflow-wrap: anywhere; }
+#memoryForm { display: flex; gap: .6rem; }
+#memoryForm input { flex: 1; }
+
+/* Los nombres del menú son más largos en otros idiomas. */
+:root:not(:lang(es)) #nav button { white-space: normal; text-align: left; line-height: 1.15; font-size: .82rem; }

@@ -13,12 +13,41 @@ from .rules import normalize
 
 MAX_LENGTH = 2000
 
-_CLEAR = re.compile(r"(borra|borrar|elimina) (todo|el dictado|todo el dictado)")
-_LAST = re.compile(r"(borra|borrar|quita|quitar|elimina) (la )?ultima( palabra)?")
-_REMOVE = re.compile(r"(borra|borrar|quita|quitar|elimina) la palabra (.+)")
-_SELECT = re.compile(r"(selecciona|seleccionar|marca) (la palabra )?(.+)")
-_REPLACE = re.compile(r"(cambia|cambiar|corrige|corregir|sustituye) (la palabra )?(.+?) por (.+)")
-_SELECTED = re.compile(r"(borra|borrar|quitala|borrala|eliminala)")
+# Por idioma hablado. Los textos llegan sin tildes ni signos (ver ``normalize``).
+COMMANDS = {
+    "es": {
+        "clear": r"(borra|borrar|elimina) (todo|el dictado|todo el dictado)",
+        "last": r"(borra|borrar|quita|quitar|elimina) (la )?ultima( palabra)?",
+        "remove": r"(?:borra|borrar|quita|quitar|elimina) la palabra (?P<old>.+)",
+        "select": r"(?:selecciona|seleccionar|marca) (?:la palabra )?(?P<old>.+)",
+        "replace": r"(?:cambia|cambiar|corrige|corregir|sustituye) (?:la palabra )?(?P<old>.+?) por (?P<new>.+)",
+        "selected": r"(borra|borrar|quitala|borrala|eliminala)",
+    },
+    "en": {
+        "clear": r"(delete|clear|erase) (all|everything)",
+        "last": r"(delete|remove|erase) (the )?last word",
+        "remove": r"(?:delete|remove|erase) the word (?P<old>.+)",
+        "select": r"select (?:the word )?(?P<old>.+)",
+        "replace": r"(?:change|replace|correct) (?:the word )?(?P<old>.+?) (?:to|with|for) (?P<new>.+)",
+        "selected": r"(delete|remove|erase)( it| that)?",
+    },
+    "de": {
+        "clear": r"(alles loschen|losche alles)",
+        "last": r"(?:losche|entferne) das letzte wort|letztes wort loschen",
+        "remove": r"(?:losche|entferne) das wort (?P<old>.+)",
+        "select": r"(?:markiere|wahle) (?:das wort )?(?P<old>.+?)(?: aus)?",
+        "replace": r"(?:andere|ersetze|korrigiere) (?:das wort )?(?P<old>.+?) (?:in|durch|zu) (?P<new>.+)",
+        "selected": r"(loschen|losche es|weg damit)",
+    },
+    "fr": {
+        "clear": r"(efface|effacer|supprime) tout",
+        "last": r"(efface|effacer|supprime) le dernier mot",
+        "remove": r"(?:efface|effacer|supprime) le mot (?P<old>.+)",
+        "select": r"(?:selectionne|selectionner) (?:le mot )?(?P<old>.+)",
+        "replace": r"(?:remplace|change|corrige) (?:le mot )?(?P<old>.+?) (?:par|en) (?P<new>.+)",
+        "selected": r"(efface|effacer|supprime)(?: le| la)?",
+    },
+}
 
 
 def _find(words: list[str], wanted: str) -> tuple[int, int] | None:
@@ -31,10 +60,15 @@ def _find(words: list[str], wanted: str) -> tuple[int, int] | None:
     return None
 
 
-def apply(text: str, heard: str, selected: int | None = None) -> dict:
+def apply(text: str, heard: str, selected: int | None = None, language: str = "es") -> dict:
     """Devuelve ``{"text", "selected", "note"}`` tras oír ``heard``."""
     words, spoken = text.split(), heard.split()
     plain = normalize(heard)
+    commands = COMMANDS.get(language, COMMANDS["es"])
+
+    def said(name: str):
+        return re.fullmatch(commands[name], plain)
+
     if selected is not None and not 0 <= selected < len(words):
         selected = None
 
@@ -43,22 +77,22 @@ def apply(text: str, heard: str, selected: int | None = None) -> dict:
 
     if not spoken:
         return result(words, choose=selected)
-    if selected is not None and _SELECTED.fullmatch(plain):
+    if selected is not None and said("selected"):
         return result(words[:selected] + words[selected + 1:], f"Borrada «{words[selected]}»")
-    if words and _CLEAR.fullmatch(plain):
+    if words and said("clear"):
         return result([], "Dictado borrado")
-    if words and _LAST.fullmatch(plain):
+    if words and said("last"):
         return result(words[:-1], f"Borrada «{words[-1]}»")
-    if (match := _REMOVE.fullmatch(plain)) and (found := _find(words, match.group(2))):
+    if (match := said("remove")) and (found := _find(words, match.group("old"))):
         start, size = found
         return result(words[:start] + words[start + size:], f"Borrada «{' '.join(words[start:start + size])}»")
-    if (match := _REPLACE.fullmatch(plain)) and (found := _find(words, match.group(3))):
+    if (match := said("replace")) and (found := _find(words, match.group("old"))):
         start, size = found
         # La parte nueva se toma de lo oído, para conservar tildes y eñes.
-        new = spoken[len(spoken) - len(match.group(4).split()):]
+        new = spoken[len(spoken) - len(match.group("new").split()):]
         return result(words[:start] + new + words[start + size:],
                       f"Cambiada «{' '.join(words[start:start + size])}» por «{' '.join(new)}»")
-    if (match := _SELECT.fullmatch(plain)) and (found := _find(words, match.group(3))):
+    if (match := said("select")) and (found := _find(words, match.group("old"))):
         return result(words, f"Seleccionada «{words[found[0]]}»: di la palabra correcta", found[0])
     if selected is not None:
         return result(words[:selected] + spoken + words[selected + 1:],

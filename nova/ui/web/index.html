@@ -67,8 +67,9 @@
               <span id="dictationNote" class="muted"></span>
               <button type="button" id="dictationDiscard" class="ghost">Descartar</button></div>
             <div id="words"></div>
-            <small class="muted">Toca una palabra y di o escribe la buena. También: «borra la última palabra»,
-              «cambia casa por caza», «borrar todo». Para enviar: <kbd>Enter</kbd> o el micrófono.</small>
+            <small class="muted">Toca una palabra y di o escribe la buena. También puedes decir:</small>
+            <small class="muted" id="dictationExamples"></small>
+            <small class="muted">Para enviar: <kbd>Enter</kbd> o el micrófono.</small>
           </div>
           <form id="composer" class="glass">
             <input id="input" autocomplete="off" placeholder="Escribe una orden o pregunta…" maxlength="2000">
@@ -130,6 +131,7 @@
           <button data-tab="apps">Aplicaciones</button>
           <button data-tab="webs">Webs y accesos</button>
           <button data-tab="macros">Macros</button>
+          <button data-tab="memory">Memoria</button>
           <button data-tab="files">Archivos</button>
           <button data-tab="look">Apariencia</button>
         </div>
@@ -165,7 +167,7 @@
             <label>Dirección local<input id="ollamaUrl"></label>
             <label>Espera al arrancar (s)<input id="ollamaTimeout" type="number" min="1" max="300"></label>
             <label class="switch"><input type="checkbox" id="quickOrders"><span></span><b>Respuestas rápidas: las órdenes cortas usan reglas fijas, sin pensar</b></label>
-            <p class="muted">La IA decide los pasos con herramientas. Siempre pregunta antes de borrar, sobrescribir, tocar carpetas protegidas o ejecutar un comando de PowerShell.</p>
+            <p class="muted">La IA decide los pasos con herramientas. Pregunta antes de borrar, sobrescribir, tocar carpetas protegidas o ejecutar un comando de PowerShell, salvo lo que desactives en Archivos.</p>
             <div class="buttons">
               <button data-call="reconnect_ollama">Reconectar Ollama</button>
               <button id="pull" class="primary">Descargar modelo…</button>
@@ -175,6 +177,17 @@
             <p class="muted">Ollama se instala aparte: https://ollama.com/download/windows<br>
               También en PowerShell: <code>ollama pull qwen2.5:3b</code><br>
               Los modelos «cloud» están bloqueados porque envían tus consultas fuera del equipo.</p>
+          </div>
+          <div class="tab" id="tab-memory">
+            <label>Cómo quieres que te hable<input id="style" maxlength="200" placeholder="Vacío: normal. Por ejemplo: como un pirata, muy breve…"></label>
+            <p class="muted">También puedes pedírmelo hablando: «háblame como un pirata» o «vuelve a hablar normal». Se guarda con «Guardar cambios».</p>
+            <h3>Lo que recuerdo</h3>
+            <div id="memories" class="rows"></div>
+            <form id="memoryForm" class="inline">
+              <input id="memoryText" maxlength="300" placeholder="Por ejemplo: mi carpeta de clase es Documentos/Instituto" required>
+              <button class="primary">Recordar</button>
+            </form>
+            <p class="muted">Se guarda en tu equipo. No guardes contraseñas.</p>
           </div>
           <div class="tab" id="tab-files">
             <label>En carpetas protegidas de Windows (Windows, Archivos de programa, AppData…)
@@ -187,6 +200,8 @@
               Las carpetas esenciales (Windows entero, tu Escritorio o tus Documentos como carpeta) no se borran ni se mueven nunca.</p>
             <p class="muted">Fuera de esas carpetas, eliminar o sobrescribir siempre pide confirmación. Lo eliminado se guarda en
               <code>datos/papelera</code>, dentro de Nova, y «deshaz» lo recupera.</p>
+            <label class="switch"><input type="checkbox" id="shellFree"><span></span><b>Ejecutar comandos de PowerShell sin preguntarme</b></label>
+            <p class="muted">Desactivado por defecto. Un comando puede borrar o cambiar cualquier cosa y no siempre se puede deshacer.</p>
           </div>
           <div class="tab" id="tab-apps">
             <label>Aplicación<select id="appChoice"></select></label>
@@ -222,6 +237,9 @@
             </div>
           </div>
           <div class="tab" id="tab-look">
+            <label>Idioma de los menús<select id="uiLanguage"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label>
+            <label class="switch"><input type="checkbox" id="autostart"><span></span><b>Iniciar con Windows, escondida junto al reloj</b></label>
+            <label class="switch"><input type="checkbox" id="background"><span></span><b>Al cerrar la ventana, seguir junto al reloj para los avisos</b></label>
             <label class="switch"><input type="checkbox" id="introSwitch"><span></span><b>Animación de inicio con líquidos</b></label>
             <label class="switch"><input type="checkbox" id="animSwitch"><span></span><b>Fondo y efectos animados</b></label>
             <p class="muted">Desactiva los efectos si tu equipo va justo o prefieres menos movimiento.</p>
@@ -345,6 +363,8 @@
     <button id="skip">Saltar ▸</button>
   </div>
 
+  <script src="textos.js"></script>
+  <script src="i18n.js"></script>
   <script src="demo.js"></script>
   <script src="intro.js"></script>
   <script src="novedades.js"></script>
