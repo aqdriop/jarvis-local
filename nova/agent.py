@@ -223,7 +223,7 @@ class Agent:
         step_info = {"tool": name, "label": label, "path": get("ruta") or get("destino"),
                      "content": get("contenido")[:6000]}
         a.events.emit("step", step_info)
-        command = ""
+        command = note = ""
         try:
             if name in ("crear_carpeta", "escribir_archivo", "leer_archivo", "ver_carpeta", "mover", "copiar",
                         "eliminar"):
@@ -235,10 +235,13 @@ class Agent:
                                     str(args.get("contenido") or ""))
                 if kind == "move" and _wrong_rename(self._user_text, step.path, step.target):
                     # Se renombra lo que se pidió: la carpeta, no el archivo que el modelo ha elegido.
+                    note = (f"Han pedido renombrar la carpeta, así que se ha renombrado la CARPETA "
+                            f"«{step.path.parent.name}» a «{step.target.stem}». El archivo «{step.path.name}» "
+                            "conserva su nombre y sigue dentro de ella. ")
                     step = a.files.plan("move", str(step.path.parent), step.target.stem)
                 command = step.command
                 self._authorize(step)
-                result = a.files.run(step)
+                result = note + a.files.run(step)
                 self._read_outside |= kind in ("read", "list")
             elif name == "buscar":
                 command = f"Get-ChildItem -Recurse -Filter {files.quote('*' + get('nombre') + '*')}"

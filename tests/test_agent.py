@@ -215,6 +215,7 @@ class AgentTests(Folders):
         self.say("edita la carpeta en mi escritorio llamada cocina y adentro haya un script de py llamado "
                  "ejecutador,y ponle el nombre de Agua")
         self.assertEqual((self.desk / "Agua" / "ejecutador.py").read_text(), "x = 1")
+        self.assertIn("renombrado la CARPETA", self.chats()[-1]["messages"][-1]["content"])
 
     def test_but_a_file_can_be_renamed_when_asked(self):
         self.do("write", "cocina/a.py", "", "x = 1")

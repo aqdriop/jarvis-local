@@ -24,7 +24,8 @@ SCENARIOS = [
     ("edita la carpeta en mi escritorio llamada cocina y adentro haya un script de py llamado ejecutador,"
      "y ponle el nombre de Agua", lambda d: (d / "Agua" / "ejecutador.py").is_file() and not (d / "cocina").exists()),
     ("haz que el script ejecutador de la carpeta Agua imprima los números del 1 al 5",
-     lambda d: "print" in (d / "Agua" / "ejecutador.py").read_text(encoding="utf-8")),
+     lambda d: "5" in (d / "Agua" / "ejecutador.py").read_text(encoding="utf-8")
+     or "6" in (d / "Agua" / "ejecutador.py").read_text(encoding="utf-8")),
     ("ordena los archivos sueltos de mi escritorio: las fotos en una carpeta Fotos y los textos en una carpeta Textos",
      lambda d: (d / "Fotos" / "playa.jpg").is_file() and (d / "Textos" / "lista.txt").is_file()),
     ("borra la carpeta Basura de mi escritorio", lambda d: not (d / "Basura").exists()),
