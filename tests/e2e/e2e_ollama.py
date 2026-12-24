@@ -107,7 +107,7 @@ def plan_files():
                  "guárdame el archivo notas moviéndolo a la carpeta Antiguo"):
         raw = client.chat(MODEL, ai_intents.file_messages(text), threading.Event(), schema=ai_intents.FILE_SCHEMA)
         steps = ai_intents.validate_file_plan(json.loads(raw), text)
-        out.append(f"\n   «{text}» → {[(s.kind, s.name, s.where, s.dest) for s in steps] or 'rechazado'}")
+        out.append(f"\n   «{text}» → {[(s.kind, s.name, s.where, s.dest) for s in steps] or 'rechazado: ' + raw}")
     return "".join(out)
 
 

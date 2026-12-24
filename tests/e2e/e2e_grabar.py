@@ -139,7 +139,18 @@ def replay():
 def emergency():
     """Mover el ratón durante la reproducción detiene la macro."""
     steps = [{"accion": "mover", "puntos": [[i * 50, 300 + i, 300] for i in range(100)]}]
-    threading.Timer(1.5, lambda: win32.move_cursor(800, 600)).start()
+    win32.move_cursor(100, 100)
+
+    def interfere():
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:  # solo cuando la macro ya está moviendo el ratón
+            x, y = win32.cursor_position()
+            if x >= 305 and abs(y - 300) < 3:
+                win32.move_cursor(800, 600)
+                return
+            time.sleep(0.02)
+
+    threading.Thread(target=interfere, daemon=True).start()
     try:
         MacroRunner(SystemActions(config), lambda *_: True, lambda *a: None).run(
             {"nombre": "m", "confirmar_inicio": False, "pasos": steps}, threading.Event())

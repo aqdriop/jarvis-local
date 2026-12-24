@@ -170,8 +170,12 @@ def file_messages(text: str) -> list[dict]:
             "destino": "", "texto": ""}
     reply = {"pasos": [step, {**step, "accion": "crear_archivo", "es_carpeta": False, "nombre": "maletas",
                               "lugar": "Viaje dentro de documentos"}]}
+    removal = {"pasos": [{**step, "accion": "eliminar", "es_carpeta": False, "nombre": "apuntes",
+                          "lugar": "descargas"}]}
     return [{"role": "system", "content": system}, {"role": "user", "content": example},
             {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)},
+            {"role": "user", "content": "el archivo apuntes de descargas ya me sobra, quítalo"},
+            {"role": "assistant", "content": json.dumps(removal, ensure_ascii=False)},
             {"role": "user", "content": text}]
 
 
@@ -186,9 +190,16 @@ def validate_file_plan(data: object, user_text: str) -> list[Op]:
             return []
         kind = _FILE_ACTIONS[step["accion"]]
         name, where, dest, content = (str(step.get(k) or "").strip() for k in ("nombre", "lugar", "destino", "texto"))
-        said = [name, *([where] if where else []), *([dest] if dest else []), *([content] if content else [])]
-        if not name or not all(_said(part.rsplit(".", 1)[0] if part == name else part, user_text)
-                               or _said(part, user_text) for part in said):
+        # Los modelos rellenan campos que no tocan: se ignoran.
+        dest = dest if kind in ("move", "copy", "rename") else ""
+        content = content if kind in ("mkfile", "append") else ""
+        if normalize(where) == "escritorio" and not _said(where, user_text):
+            where = ""  # es el sitio por defecto
+        said = [name if _said(name, user_text) else name.rsplit(".", 1)[0], dest, content]
+        # En el lugar el modelo puede enlazar lo dicho: «Juegos dentro de descargas».
+        place = [w for w in normalize(where).split() if w not in ("de", "dentro", "en", "la", "el", "carpeta")]
+        if not name or not all(_said(part, user_text) for part in said if part) \
+                or not set(place) <= set(normalize(user_text).split()):
             return []
         if (kind in ("move", "copy", "rename") and not dest) or (kind == "append" and not content):
             return []

@@ -199,6 +199,12 @@ class AssistantFileTests(Folders):
         self.assertTrue(mentions_files("quiero que borres esa carpeta vieja"))
         self.assertFalse(mentions_files("¿cómo se borra una carpeta?"))
 
+    def test_model_extra_fields_and_links_are_tolerated(self):
+        step = {"accion": "crear_carpeta", "es_carpeta": True, "nombre": "Juegos",
+                "lugar": "Juegos dentro de descargas", "destino": "inventado", "texto": "inventado"}
+        operation, = validate_file_plan({"pasos": [step]}, "pon en descargas una carpeta Juegos")
+        self.assertEqual((operation.dest, operation.text), ("", ""))
+
     def test_ai_edit_shows_new_text_first(self):
         note = self.known["escritorio"] / "carta.txt"
         note.write_text("ola", encoding="utf-8")
