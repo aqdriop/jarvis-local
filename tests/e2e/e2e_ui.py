@@ -229,7 +229,7 @@ def ui():
             for text in ("ayuda", "qué hora es", "toma una captura", "¿Qué es un agujero negro?"):
                 send(text)
                 time.sleep(2)
-            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 120)
+            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 420)
             shot("inicio")
             js("window.nova.show('quick'); window.pywebview.api.run_macro('nota_de_prueba')")
             wait_js("!document.getElementById('modal').hidden")

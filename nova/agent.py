@@ -163,8 +163,9 @@ class Agent:
                 if not calls:
                     # Algunos modelos dicen «hecho» o enseñan el código sin hacer nada: se les insiste una vez.
                     changed = any(name not in READ_ONLY for name, _, _ in used)
-                    ignored = not changed and _ignored_tools(text, content)
-                    if not nudged and (_announces(content) or ignored):
+                    asking = _is_question(text)  # una respuesta a una pregunta no necesita herramientas
+                    ignored = not asking and not changed and _ignored_tools(text, content)
+                    if not nudged and (ignored or not asking and _announces(content)):
                         nudged = True
                         messages += [{"role": "assistant", "content": content},
                                      {"role": "user", "content": NUDGE}]
@@ -408,6 +409,14 @@ class Agent:
         self._ask("Comando de PowerShell", "Nova quiere ejecutar este comando. Revísalo: un comando puede cambiar "
                                            f"cualquier cosa de tu usuario.\n\n{command[:1500]}")
         return run_command(shell, command, self.assistant._cancel)
+
+
+def _is_question(request: str) -> bool:
+    """Pregunta de información. «¿Puedes crear…?» es una orden."""
+    text = normalize(request)
+    if re.match(r"(?:(?:por favor|oye|nova) )*(?:puedes|podrias|me puedes|me podrias)\b", text):
+        return False
+    return "?" in request or bool(re.match(r"(?:que|quien|como|cuando|donde|por que|cual|cuanto)\b", text))
 
 
 def _announces(reply: str) -> bool:

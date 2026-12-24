@@ -234,6 +234,11 @@ class AgentTests(Folders):
         self.assertEqual(entry["estado"], "error")
         self.assertIn("No he conseguido", entry["resultado"])
 
+    def test_an_answer_to_a_question_is_not_insisted_on(self):
+        self.fake.replies = ["Los agujeros negros han sido fotografiados. Voy a explicarlo."]
+        self.say("¿Qué es un agujero negro?")
+        self.assertEqual(len(self.chats()), 1)
+
     def test_reminders_and_routines(self):
         self.fake.replies = [[("crear_recordatorio", {"texto": "sacar la pizza", "minutos": 20})], "Vale."]
         self.say("avísame en veinte minutos para sacar la pizza")
