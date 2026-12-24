@@ -157,6 +157,22 @@ class AgentTests(Folders):
         self.assertEqual(self.chats()[1]["messages"][-1]["content"], "laT")
         self.assertTrue((self.desk / "laT").is_dir())
 
+    def test_a_backwards_name_misspelled_by_the_model_is_fixed(self):
+        self.fake.replies = [[("crear_carpeta", {"ruta": "Escritorio/alut"})], "Hecho."]
+        self.say("crea en el escritorio una carpeta llamada Tal pero escrita al revés")
+        self.assertEqual([p.name for p in self.desk.iterdir()], ["laT"])
+
+    def test_claiming_without_tools_is_insisted_on(self):
+        for request, claim in (("avísame en 20 minutos de la pizza", "He programado el recordatorio."),
+                               ("recuerda que mi color es azul", "He recordado tu color."),
+                               ("a partir de ahora háblame como un pirata", "Arrr, entendido."),
+                               ("ordena mi escritorio", "Ahora vamos a mover los archivos.")):
+            before = len(self.chats())
+            self.assistant.agent.history = []
+            self.fake.replies = [claim, "¿Me lo repites?"]
+            self.say(request)
+            self.assertEqual(len(self.chats()) - before, 2, request)
+
     def test_powershell_without_asking_only_when_enabled_and_nothing_was_read(self):
         ran = []
         with mock.patch("nova.agent.run_command", lambda shell, command, cancel: ran.append(command) or "ok"), \

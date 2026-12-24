@@ -89,7 +89,7 @@ TOOLS = [
     _tool("captura_de_pantalla", "Guarda una captura de la pantalla."),
     _tool("ver_pantalla", "Mira la pantalla (o una imagen) con el modelo de visión y responde sobre ella.",
           ("pregunta",), pregunta="qué quieres saber",
-          ruta={"type": "string", "description": "imagen concreta; vacío para la pantalla actual"}),
+          ruta={"type": "string", "description": "si nombran una imagen, su ruta; vacío solo para la pantalla"}),
     _tool("ejecutar_macro", "Ejecuta una macro grabada por el usuario.", ("nombre",), nombre="nombre de la macro"),
     _tool("powershell", "Ejecuta un comando de PowerShell para lo que no cubran las demás herramientas "
           "(información del sistema, procesos, comprimir, instalar…). El usuario debe aprobarlo.", ("comando",),
@@ -245,7 +245,10 @@ class Agent:
                         "ver_carpeta": "list", "mover": "move", "copiar": "copy", "eliminar": "delete"}[name]
                 if kind == "mkdir" and Path(get("ruta")).suffix.lower() in FILE_SUFFIXES:
                     raise ActionError("Eso es un archivo, no una carpeta. Créalo con escribir_archivo y su contenido.")
-                step = a.files.plan(kind, get("ruta") or get("origen"), get("destino"),
+                where = get("ruta") or get("origen")
+                if kind in ("mkdir", "write") and (fixed := _backwards(self._user_text, where)) != where:
+                    where, note = fixed, f"Nombre escrito al revés correctamente: «{Path(fixed).name}». "
+                step = a.files.plan(kind, where, get("destino"),
                                     str(args.get("contenido") or ""))
                 if kind == "move" and _wrong_rename(self._user_text, step.path, step.target):
                     # Se renombra lo que se pidió: la carpeta, no el archivo que el modelo ha elegido.
@@ -406,6 +409,9 @@ class Agent:
         if not a.client.has_model(model, a.client.list_models()):
             raise ActionError(f"Para ver imágenes falta el modelo de visión «{model}». Se descarga en "
                               "Configuración → IA local → Descargar visión.")
+        # Si han nombrado una imagen, se mira esa aunque el modelo olvide la ruta (y no la pantalla).
+        if not path and (named := re.search(r"[\w-]+\.(?:png|jpe?g|webp|bmp|gif)\b", self._user_text, re.I)):
+            path = named.group(0)
         source = a.files.plan("open", path).path if path else None
         image = encode_image(source)
         answer = a.client.chat(model, [{"role": "user", "images": [image],
@@ -460,18 +466,19 @@ def _is_question(request: str) -> bool:
 
 def _announces(reply: str) -> bool:
     """Se ha quedado a medias: dice que va a hacer algo en vez de hacerlo."""
-    future = (r"\b(?:voy a|proceder[eé]|"
+    future = (r"\b(?:voy a|vamos a|proceder[eé]|se (?:mover|crear|eliminar)[áa]n?|"
               r"(?:ahora|primero|luego),? (?:mover|crear|abrir|eliminar|escribir)[eé])\b")
     return bool(re.search(future, reply, re.I)) and not reply.rstrip().endswith("?")
 
 
 def _ignored_tools(request: str, reply: str) -> bool:
     """¿Pedían hacer algo y la respuesta no ha usado ninguna herramienta?"""
-    if re.search(r"\b(?:he (?:creado|abierto|movido|eliminado|borrado|cambiado|guardado|renombrado)|"
-                 r"(?:ha|han) sido)\b", reply, re.I):
+    if re.search(r"\b(?:he (?:creado|abierto|movido|eliminado|borrado|cambiado|guardado|renombrado|programado|"
+                 r"recordado|ordenado|organizado|actualizado|copiado|puesto)|(?:ha|han) sido)\b", reply, re.I):
         return True
     asked = re.match(r"(?:(?:por favor|oye|nova)[, ]+)*(?:crea|edita|borra|elimina|mueve|ordena|organiza|renombra|"
-                     r"cambia|haz|pon|abre|escribe|copia|añade|modifica|guarda)", request.strip(), re.I)
+                     r"cambia|haz|pon|abre|escribe|copia|añade|modifica|guarda|av[ií]same|recu[eé]rda|olvida|"
+                     r"h[aá]blame|a partir de ahora)", request.strip(), re.I)
     return bool(asked) and not reply.rstrip().endswith("?")
 
 
@@ -499,6 +506,23 @@ def _wrong_rename(request: str, source: Path, target: Path | None) -> bool:
                      r"(?:de|a))? (?:la |esa |mi )?carpeta\b", text)
     file_too = re.search(r"\b(?:nombre (?:del|al)|renombra (?:el|al)) (?:archivo|script|fichero)\b", text)
     return bool(asked) and not file_too and f" {normalize(source.parent.name)} " in f" {text} "
+
+
+_BACKWARDS = re.compile(r"\b(?:llamad[oa]|de nombre|que se llame)\s+[«\"']?([\w-]+)[»\"']?,?\s+(?:pero\s+)?"
+                        r"(?:escrit[oa]\s+|pon(?:lo|la|erlo|erla)\s+)?(?:al|del)\s+rev[eé]s", re.I)
+
+
+def _backwards(request: str, path: str) -> str:
+    """«Llamada Tal pero al revés»: los modelos pequeños deletrean mal, así que se comprueba el nombre."""
+    match = _BACKWARDS.search(request)
+    if not match or not path:
+        return path
+    head, slash, name = path.replace("\\", "/").rstrip("/").rpartition("/")
+    wanted = match.group(1)[::-1]
+    stem, dot, suffix = name.partition(".")
+    if stem == wanted:
+        return path
+    return f"{head}{slash}{wanted}{dot}{suffix}"
 
 
 def describe_agenda(data: dict) -> str:
