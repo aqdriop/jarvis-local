@@ -6,7 +6,6 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from . import files
 from .config_manager import is_web_url
 
 
@@ -18,7 +17,6 @@ class Intent:
     target: str = ""
     value: int | None = None
     pending: str = ""  # verbo que falta completar tras una aclaración
-    ops: tuple = ()  # operaciones de archivos
 
 
 _EDGE_PUNCTUATION = "¿¡?!.,;:\"'«»()…"
@@ -137,13 +135,8 @@ class RuleEngine:
         if full(r"(?:que dia es(?: hoy)?|que fecha es(?: hoy)?|dime la fecha)"):
             return Intent("date")
 
-        # La palabra clave ya se quitó arriba; aquí se mira el texto con sus comillas.
-        said = text.strip()
-        if start:
-            said = " ".join(said.split()[len(norm[:start].split()):])
-        operations = files.parse(said)
-        if operations:
-            return Intent("files", ops=tuple(operations))
+        if full(r"(?:deshaz|deshacer|deshazlo)(?: (?:eso|lo ultimo|el ultimo cambio))?"):
+            return Intent("undo")
 
         intent = self._volume(command)
         if intent:

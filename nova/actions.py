@@ -11,7 +11,7 @@ import time
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 from . import win32
 from .config_manager import ConfigManager, expand_path, is_web_url
@@ -80,7 +80,15 @@ class SystemActions:
             raise ActionError("Solo puedo abrir direcciones http o https.")
         if not webbrowser.open(url):
             raise ActionError("No hay ningún navegador disponible.")
-        return f"He abierto {url}"
+        return f"He abierto {self.site_name(url)}."
+
+    def site_name(self, url: str) -> str:
+        """Nombre corto de una web: nunca se dice la dirección entera."""
+        host = (urlsplit(url).hostname or url).removeprefix("www.")
+        for web in self.config.section("webs").values():
+            if (urlsplit(web["url"]).hostname or "").removeprefix("www.") == host:
+                return web["nombre"]
+        return host
 
     def search(self, engine: str, query: str) -> str:
         base = {"youtube": "https://www.youtube.com/results?search_query=",

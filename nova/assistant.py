@@ -8,36 +8,25 @@ import re
 import threading
 from datetime import datetime
 
-from . import ai_intents, files, ollama_client
+from . import files, ollama_client
 from .actions import ActionError, SystemActions
+from .agent import Agent
 from .config_manager import PROJECT_DIR, ConfigManager
 from .events import ConfirmRequest, EventBus
 from .history import History
 from .macro_engine import MacroCancelled, MacroError, MacroRunner
-from .rules import Intent, RuleEngine
+from .rules import Intent, RuleEngine, normalize
 from .voice import Speaker, VoiceListener
 
-CHAT_PROMPT = (
-    "Eres Nova, una asistente de escritorio que responde en español. Contesta en una a tres frases "
-    "cortas, salvo que te pidan detalle. "
-    "En esta conversación no puedes ejecutar acciones en el equipo: nunca digas que has abierto, "
-    "cerrado o cambiado algo. Si te lo piden, sugiere una orden directa como «abre VS Code». "
-    "No conoces información en tiempo real."
-)
-MAX_EDIT_CHARS = 2500  # lo que cabe en el contexto del modelo
-HELP_TEXT = ("Con archivos: «crea una carpeta Viajes en documentos», «añade \'leche\' al archivo compra», "
-             "«mueve el archivo notas a descargas», «elimina la carpeta Viajes», «deshaz». "
-             "Además puedo abrir aplicaciones y webs («abre YouTube»), buscar («busca gatos en YouTube»), "
-             "cambiar el volumen, hacer capturas, bloquear el equipo, cerrar ventanas y ejecutar macros "
-             "(«ejecuta la macro nota de prueba»). Para lo demás consulto a la IA local.")
+# Solo lo inmediato e inequívoco se hace sin pensar; todo lo demás lo decide la IA.
+INSTANT = {"help", "time", "date", "volume_up", "volume_down", "volume_set", "mute", "unmute", "screenshot",
+           "lock", "open_app", "open_web", "search_youtube", "search_google", "run_macro", "close_window", "undo"}
+WARM_PROMPT = "Eres Nova, la asistente de este ordenador."
+HELP_TEXT = ("Pídemelo con tus palabras y yo decido los pasos: «crea en el escritorio una carpeta cocina y dentro "
+             "un script de Python», «ordena mis descargas por tipo», «cámbiale el nombre a la carpeta», "
+             "«abre YouTube», «baja el volumen». Si algo borra o toca carpetas delicadas, te pregunto. "
+             "Pulsa mi logo para ver cómo trabajo.")
 CONFIRM_TIMEOUT = 120
-
-
-def _parse_json(text: str) -> object:
-    try:
-        return json.loads(text)
-    except ValueError:
-        return None
 
 
 class SentenceSplitter:
@@ -76,12 +65,13 @@ class Assistant:
         self._macro_thread: threading.Thread | None = None
         self.hide_window = None  # lo pone la interfaz: minimizar al ejecutar macros grabadas
         self._confirmations: set[ConfirmRequest] = set()
-        self._chat: list[dict] = []
         self._pending = ""
         self._answering = threading.Event()  # hay una respuesta de IA llegando
         self._hushed = threading.Event()  # el usuario pidió no leer el resto
         self.speaker = None
         self.listener = None
+        self.agent = Agent(self)
+        self._end_stream = None
         self._build_ollama()
         if start_voice:
             self.speaker = Speaker(config, lambda m: self.log(m, "aviso"),
@@ -177,7 +167,7 @@ class Assistant:
 
     def _warm(self, model: str) -> None:
         try:
-            self.client.warm(model, CHAT_PROMPT, self._closing)
+            self.client.warm(model, WARM_PROMPT, self._closing)
             self.log("IA lista para responder.")
         except (ollama_client.OllamaError, ollama_client.Cancelled):
             pass  # la primera pregunta mostrará el error, si sigue habiéndolo
@@ -308,8 +298,8 @@ class Assistant:
         if self._pending and intent is None:
             intent = rules.parse(f"{self._pending} {text}")
         self._pending = ""
-        if intent is None:
-            self._ask_model(text, source, config)
+        if intent is None or (not self._instant(intent, text) and self.client.is_alive()):
+            self._think(text, source, config)
         elif intent.action == "clarify":
             self._pending = intent.pending
             self.say(intent.target)
@@ -337,77 +327,11 @@ class Assistant:
 
     # --- Archivos ----------------------------------------------------------------
     def terminal(self, command: str, output: str = "", status: str = "ok") -> None:
+        if self._end_stream:
+            self._end_stream()
         self.events.emit("terminal", command, output, status)
 
-    def run_files(self, operations: tuple, command: str, source: str, from_ai: bool = False) -> None:
-        results, status, shown = [], "ok", ""
-        try:
-            for op in operations:
-                if self._cancel.is_set():
-                    raise MacroCancelled()
-                if op.kind == "undo":
-                    shown = "# deshacer el último cambio"
-                    results.append(self.files.undo())
-                    self.terminal(shown, results[-1])
-                    continue
-                step = self.files.plan(op)
-                shown = step.command
-                if op.kind == "edit":
-                    step.text = self._rewrite(op.text, step.path)
-                    step.command = shown = f"Set-Content -Path {files.quote(step.path)} -Value <texto editado>"
-                self._authorize(step, from_ai)
-                results.append(self.files.run(step))
-                self.terminal(step.command, results[-1])
-        except MacroCancelled:
-            results.append("De acuerdo, no hago nada más.")
-            status = "cancelado"
-            self.terminal(shown or command, results[-1], status)
-        except (files.FileError, ollama_client.OllamaError) as exc:
-            results.append(str(exc))
-            status = "error"
-            self.terminal(shown or f"# {command}", str(exc), status)
-        except ollama_client.Cancelled:
-            results.append("Operación cancelada.")
-            status = "cancelado"
-        result = "\n".join(results)
-        self.say(result, speak=False)
-        if self.speaker:  # no se leen rutas ni archivos enteros
-            self.speaker.say({"ok": "Hecho.", "cancelado": "Cancelado."}.get(status, "No he podido hacerlo."))
-        self.record(command, result[:2000], status, source)
-
-    def _authorize(self, step: files.Step, from_ai: bool) -> None:
-        """Pide permiso según la carpeta, el riesgo y los ajustes."""
-        if step.kind in ("read", "list", "open"):
-            return
-        unattended = step.protected and self.files.mode() == "sin_preguntar"
-        ai_check = from_ai and self.config.section("ollama")["confirmar_acciones_ia"]
-        ask = ai_check or (not unattended and (step.protected or step.destructive))
-        if not ask:
-            return
-        title = "Carpeta protegida" if step.protected else "Confirmar"
-        warning = "\n\n⚠ Es una carpeta protegida de Windows o de tus programas." if step.protected else ""
-        preview = f"\n\nTexto nuevo:\n{step.text[:600]}" if step.kind in ("edit", "write", "replace") else ""
-        if not self.confirm(title, f"¿Puedo {step.summary}?{warning}{preview}\n\nComando: {step.command}",
-                            self._cancel):
-            raise MacroCancelled()
-
-    def _rewrite(self, instruction: str, path) -> str:
-        content = self.files.read(path)
-        if len(content) > MAX_EDIT_CHARS:
-            raise files.FileError(f"{path.name} es demasiado largo para que la IA lo edite "
-                                  f"(máximo {MAX_EDIT_CHARS} caracteres).")
-        model = self.config.section("ollama")["modelo"]
-        if not self.client.is_alive():
-            raise ollama_client.OllamaError("Para editar texto con la IA hace falta Ollama en marcha.")
-        answer = self.client.chat(model, ai_intents.edit_messages(instruction, content), self._cancel).strip()
-        if not answer:
-            raise files.FileError("La IA no ha devuelto ningún texto.")
-        return answer + "\n"
-
     def execute(self, intent: Intent, command: str, source: str) -> None:
-        if intent.action == "files":
-            self.run_files(intent.ops, command, source)
-            return
         if intent.action == "run_macro":
             self.run_macro(intent.target, command, source)
             return
@@ -429,6 +353,7 @@ class Assistant:
             "screenshot": self.actions.screenshot,
             "lock": self.actions.lock,
             "close_window": lambda: self._close(intent.target),
+            "undo": self.files.undo,
         }
         handler = handlers.get(intent.action)
         if handler is None:  # lista cerrada: cualquier otra cosa se rechaza
@@ -436,7 +361,7 @@ class Assistant:
             return
         try:
             result, status = handler(), "ok"
-        except ActionError as exc:
+        except (ActionError, files.FileError) as exc:
             result, status = str(exc), "error"
         except MacroCancelled:
             result, status = "Operación cancelada.", "cancelado"
@@ -459,6 +384,8 @@ class Assistant:
             return f"Start-Process {files.quote(intent.target)}"
         if intent.action in search:
             return f"Start-Process {files.quote(search[intent.action] + intent.target.replace(' ', '+'))}"
+        if intent.action == "undo":
+            return "# deshacer el último cambio"
         if intent.action == "lock":
             return "rundll32.exe user32.dll,LockWorkStation"
         if intent.action == "close_window":
@@ -518,7 +445,18 @@ class Assistant:
         self._macro_thread.start()
 
     # --- IA -----------------------------------------------------------------------
-    def _ask_model(self, text: str, source: str, config: dict) -> None:
+    def _instant(self, intent: Intent, text: str) -> bool:
+        """Una orden corta y simple; lo compuesto o dudoso lo piensa la IA."""
+        words = normalize(text).split()
+        if intent.action == "clarify":
+            return intent.target.startswith("Por seguridad") or intent.target.startswith("De acuerdo")
+        if intent.action not in INSTANT:
+            return False
+        if intent.action in ("search_youtube", "search_google", "run_macro"):
+            return True
+        return len(words) <= 8 and not re.search(r"\b(?:y|luego|despues|tambien)\b|,", normalize(text) + text)
+
+    def _think(self, text: str, source: str, config: dict) -> None:
         model = config["ollama"]["modelo"]
         try:
             if not self.client.is_alive():
@@ -530,64 +468,57 @@ class Assistant:
                 raise ollama_client.OllamaError(
                     f"Falta el modelo «{model}». Descárgalo en Configuración → IA local o con: "
                     f"ollama pull {model}")
-            if ai_intents.mentions_files(text):
-                raw = self.client.chat(model, ai_intents.file_messages(text), self._cancel,
-                                       schema=ai_intents.FILE_SCHEMA)
-                operations = ai_intents.validate_file_plan(_parse_json(raw), text)
-                if operations:
-                    self.run_files(tuple(operations), text, source, from_ai=True)
-                    return
-                question = ("No he entendido qué hacer con los archivos. Dímelo así: «crea una carpeta Fotos en "
-                            "documentos».")
-                self.say(question)
-                self.record(text, question, "aclaración", source)
-                return
-            if ai_intents.looks_like_action(text):
-                raw = self.client.chat(model, ai_intents.classifier_messages(text, config), self._cancel,
-                                       schema=ai_intents.SCHEMA)
-                intent = ai_intents.validate_ai_intent(_parse_json(raw), text, config)
-                if intent and intent.action == "clarify":
-                    self.say(intent.target)
-                    self.record(text, intent.target, "aclaración", source)
-                    return
-                if intent:
-                    if config["ollama"]["confirmar_acciones_ia"] and not self.confirm(
-                            "Confirmar interpretación",
-                            f"He entendido que quieres {self.describe(intent)}.\n\n¿Lo hago?"):
-                        self.say("De acuerdo, no hago nada.")
-                        self.record(text, "Acción propuesta por la IA rechazada.", "cancelado", source)
-                        return
-                    self.execute(intent, text, source)
-                    return
-            messages = [{"role": "system", "content": CHAT_PROMPT}, *self._chat,
-                        {"role": "user", "content": text}]
-            self.events.emit("stream_start")
             sentences = SentenceSplitter()
+            streaming = [False]
 
             def on_text(piece: str) -> None:
+                if not streaming[0]:
+                    if not piece.strip() or piece.lstrip().startswith(("{", "<tool", "```json")):
+                        return
+                    streaming[0] = True
+                    self.events.emit("stream_start")
                 self.events.emit("stream", piece)
                 # La voz empieza con la primera frase, sin esperar a la respuesta completa.
                 if self.speaker and not self._hushed.is_set():
                     for sentence in sentences.feed(piece):
                         self.speaker.say(sentence)
 
+            def on_think(piece: str) -> None:
+                self.events.emit("think", piece)
+
+            def end_stream() -> None:
+                if streaming[0]:
+                    streaming[0] = False
+                    if self.speaker and not self._hushed.is_set() and (rest := sentences.flush()):
+                        self.speaker.say(rest)
+                    self.events.emit("stream_end")
+
+            self._end_stream = end_stream
             self._hushed.clear()
             self._answering.set()
+            self.events.emit("agent_start", text, model)
+            def final_text(piece: str) -> None:
+                on_text(piece)
+
             try:
-                answer = self.client.chat(model, messages, self._cancel, on_text=on_text)
-                if self.speaker and not self._hushed.is_set() and (rest := sentences.flush()):
-                    self.speaker.say(rest)
+                answer, status = self.agent.run(text, model, final_text, on_think)
+                was_streaming = streaming[0]
+                end_stream()
+                if not was_streaming:
+                    self.say(answer)
             finally:
+                end_stream()
                 self._answering.clear()
-                self.events.emit("stream_end")
-            self._chat = (self._chat + [{"role": "user", "content": text},
-                                        {"role": "assistant", "content": answer}])[-12:]
-            self.record(text, answer, "ok", source)
+                self.events.emit("agent_end")
+            self.record(text, answer[:2000], status, source)
         except ollama_client.Cancelled:
             self.record(text, "Respuesta cancelada.", "cancelado", source)
         except ollama_client.OllamaError as exc:
-            self.say(str(exc))
-            self.record(text, str(exc), "error", source)
+            message = str(exc)
+            if "does not support tools" in message:
+                message = f"El modelo «{model}» no sabe usar herramientas. Elige otro en Configuración → IA local."
+            self.say(message)
+            self.record(text, message, "error", source)
 
     # --- Cierre -------------------------------------------------------------------
     def shutdown(self) -> None:

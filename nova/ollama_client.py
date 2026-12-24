@@ -25,7 +25,7 @@ OWNED = "iniciado por Nova"
 
 
 # Mismo contexto en todas las llamadas: si cambiara, Ollama volvería a cargar el modelo.
-NUM_CTX = 2048
+NUM_CTX = 8192  # las herramientas y la información del equipo no caben en menos
 KEEP_ALIVE = "30m"  # el modelo sigue en memoria entre preguntas
 
 
@@ -158,6 +158,30 @@ class OllamaClient:
         if not done:
             raise OllamaError("La respuesta de Ollama quedó incompleta.")
         return "".join(parts).strip()
+
+    def chat_agent(self, model: str, messages: list[dict], tools: list[dict], cancel: threading.Event,
+                   on_text: Callable[[str], None], on_think: Callable[[str], None]) -> tuple[str, list[dict]]:
+        """Un turno con herramientas: (texto, llamadas pedidas por el modelo)."""
+        if is_cloud_model(model):
+            raise OllamaError("Los modelos en la nube están desactivados para proteger tu privacidad.")
+        payload: dict = {"model": model, "messages": messages, "tools": tools, "stream": True,
+                         "keep_alive": KEEP_ALIVE,
+                         "options": {"temperature": 0.2, "num_ctx": NUM_CTX, "num_predict": 3000}}
+        if model.split("/")[-1].startswith(("qwen3", "deepseek-r1", "gpt-oss")):
+            payload["think"] = True
+        content, calls, done = [], [], False
+        for item in self._stream("/api/chat", payload, cancel, timeout=600):
+            message = item.get("message", {})
+            if message.get("thinking"):
+                on_think(message["thinking"])
+            if message.get("content"):
+                content.append(message["content"])
+                on_text(message["content"])
+            calls += message.get("tool_calls") or []
+            done = done or bool(item.get("done"))
+        if not done:
+            raise OllamaError("La respuesta de Ollama quedó incompleta.")
+        return "".join(content).strip(), calls
 
     def warm(self, model: str, system: str, cancel: threading.Event) -> None:
         """Carga el modelo y procesa las instrucciones antes de la primera pregunta."""

@@ -354,6 +354,14 @@ class VoiceListener:
 
 
 # --- Síntesis ------------------------------------------------------------------
+def speakable(text: str) -> str:
+    """Lo que se lee en voz alta: sin direcciones web, sin rutas completas y sin código."""
+    text = re.sub(r"```.*?(```|$)", " ", text, flags=re.S)
+    text = re.sub(r"(?:https?://|www\.)([^/\s]+)\S*", lambda m: m[1].removeprefix("www.").split(".")[0], text)
+    text = re.sub(r"(?:[A-Za-z]:\\|(?<!\w)/(?=\w+/))(?:[^\\/\n:*?\"<>|]+[\\/])+([^\\/\n:*?\"<>|,;]+)", r"\1", text)
+    return re.sub(r"[*_`#]+", "", text).strip()
+
+
 class Speaker:
     """Hilo propio para pyttsx3 (SAPI5 exige usar el motor desde un solo hilo)."""
 
@@ -371,7 +379,8 @@ class Speaker:
         self._thread.start()
 
     def say(self, text: str, force: bool = False) -> None:
-        if force or self.config.section("voz")["respuesta_hablada"]:
+        text = speakable(text)
+        if text and (force or self.config.section("voz")["respuesta_hablada"]):
             self.speaking.set()
             self._items.put((self._generation, text[:1500]))
 
