@@ -1,15 +1,39 @@
-# Nova AI
+<div align="center">
 
-> **Beta pública.** Página de presentación: <https://aqdriop.github.io/jarvis-local/> · Descargas: [releases](https://github.com/aqdriop/jarvis-local/releases) · Léelo todo en [qué está comprobado y qué no](#qué-está-comprobado-y-qué-no).
+# 🧠 Nova AI
 
-Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
+**Tu asistente de escritorio en español para Windows 11.**
+Háblale o escríbele: abre apps, pone el volumen, ordena archivos, recuerda cosas y responde preguntas.
+**Todo se procesa en tu equipo.** Sin cuenta, sin suscripción, sin claves de API.
 
-- Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
-- Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
-- Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
-- La IA decide los pasos con herramientas. Abrir, buscar, volumen, capturas y macros funcionan también sin IA, con reglas fijas.
-- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:7b` por defecto).
-- Macros declarativas, accesos rápidos, configuración editable e historial.
+[![Beta](https://img.shields.io/badge/estado-beta-7c5cff)](https://github.com/aqdriop/jarvis-local/releases)
+[![Windows 11](https://img.shields.io/badge/Windows-11-22d3ee)](#instalación-con-el-exe)
+[![Licencia](https://img.shields.io/badge/uso-gratis-34d399)](#privacidad-y-seguridad)
+
+[**⬇️ Descargar la beta**](https://github.com/aqdriop/jarvis-local/releases) · [🌐 Página de presentación](https://aqdriop.github.io/jarvis-local/) · [📖 Qué está comprobado](#qué-está-comprobado-y-qué-no)
+
+</div>
+
+---
+
+### ✨ Qué puede hacer
+
+| 🎙️ Voz y dictado | 📁 Archivos | 🖥️ Tu equipo | 🧠 Memoria | ⚡ Macros |
+|---|---|---|---|---|
+| Dictado con correcciones, escucha continua con «Nova» y respuestas habladas en español. | Busca, mueve, renombra y ordena. Pregunta antes de borrar o sobrescribir. | Abre apps y webs, volumen, capturas, bloqueo y PowerShell con tu permiso. | Guarda datos y recordatorios, los olvida cuando se lo pides y recuerda cómo quieres que te hable. | Graba clics y teclas, ponles nombre y ejecútalas cuando quieras. |
+
+- 🎨 Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal.
+- 🔒 **Local de verdad:** la IA corre con [Ollama](https://ollama.com) en tu equipo. Los modelos «cloud» están bloqueados.
+- 🌍 Menús en **español, inglés, alemán y francés** (Configuración → Apariencia).
+- 🧭 Tutorial guiado en el primer arranque, historial de acciones y apartado **Actualizaciones**.
+
+### 🚀 Empieza en 3 pasos
+
+1. **Descarga** `NovaAI-Instalar.exe` desde [la última beta](https://github.com/aqdriop/jarvis-local/releases).
+2. **Instala** [Ollama](https://ollama.com/download/windows) y descarga el modelo desde Nova: Configuración → IA local → *Mejor* (`qwen2.5:7b`).
+3. **Pruébalo:** escribe «ayuda» o pulsa el micrófono.
+
+> ⚠️ **Es una beta.** El instalador no está firmado, así que Windows puede avisarte al abrirlo (*Más información → Ejecutar de todas formas*). Lo que está comprobado y lo que no, [aquí](#qué-está-comprobado-y-qué-no).
 
 ## Índice
 
