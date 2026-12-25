@@ -30,7 +30,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "powershell_sin_preguntar": False,
     },
     "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False, "idioma": "es",
-                 "segundo_plano": False},  # al cerrar, seguir junto al reloj
+                 "segundo_plano": False, "avisar_versiones": False},  # al cerrar, seguir junto al reloj
     "ollama": {
         "url": "http://localhost:11434",
         "modelo": "qwen2.5:7b",
@@ -205,7 +205,7 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("ollama.estilo debe ser un texto de 200 caracteres como mucho.")
     if cfg["interfaz"].get("idioma") not in ("es", "en", "de", "fr"):
         errors.append("interfaz.idioma debe ser es, en, de o fr.")
-    for section, key in (("archivos", "powershell_sin_preguntar"), ("interfaz", "segundo_plano"),
+    for section, key in (("archivos", "powershell_sin_preguntar"), ("interfaz", "segundo_plano"), ("interfaz", "avisar_versiones"),
                          ("sistema", "iniciar_con_windows")):
         if not isinstance(cfg[section].get(key), bool):
             errors.append(f"{section}.{key} debe ser verdadero o falso.")

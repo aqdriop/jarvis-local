@@ -11,7 +11,10 @@ window.NOVEDADES = [
       'Icono junto al reloj: Nova puede arrancar con Windows escondida junto al reloj y avisarte desde allí. Viene desactivado; se activa en Apariencia.',
       'Modelo de serie: qwen2.5:7b, que actúa mucho mejor como agente. Necesita más memoria; si tu equipo va justo, elige el modelo ligero en IA local.',
       'Visión: si el modelo de visión se atasca repitiendo palabras, Nova lo vuelve a intentar con un ajuste para evitarlo.',
-      'Micrófono: Nova busca el micrófono en todas las fuentes de audio de Windows, no solo en una.'
+      'Micrófono: Nova busca el micrófono en todas las fuentes de audio de Windows, no solo en una.',
+      'Aviso de versión nueva: si lo activas en Configuración → Apariencia, Nova mira en GitHub si hay una versión más reciente y te lo dice en la actividad. Viene desactivado y no envía nada tuyo.',
+      'Mensajes en otros idiomas: los avisos y errores más habituales salen en inglés, alemán o francés cuando cambias el idioma de los menús.',
+      'Modelo recomendado: Configuración → IA local te dice cuánta memoria tiene tu equipo y qué modelo le conviene.'
     ]
   },
   {
