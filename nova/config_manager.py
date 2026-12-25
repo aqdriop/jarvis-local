@@ -13,6 +13,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import hotkey
+from .files import PERMISSION_MODES
+
 # Empaquetado como .exe, los datos del usuario viven junto al ejecutable.
 FROZEN = bool(getattr(sys, "frozen", False))
 PROJECT_DIR = Path(sys.executable if FROZEN else __file__).resolve().parent
@@ -22,13 +25,21 @@ CONFIG_PATH = PROJECT_DIR / "config.json"
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "interfaz": {"intro": True, "animaciones": True},
+    "archivos": {
+        "permiso_protegidas": "preguntar",  # preguntar, prohibir o sin_preguntar
+        "powershell_sin_preguntar": False,
+    },
+    "interfaz": {"intro": True, "animaciones": True, "tutorial_visto": False, "idioma": "es",
+                 "segundo_plano": False},  # al cerrar, seguir junto al reloj
     "ollama": {
         "url": "http://localhost:11434",
-        "modelo": "qwen2.5:1.5b",
+        "modelo": "qwen2.5:7b",
+        "modelo_vision": "qwen2.5vl:3b",
         "ruta": "",
         "tiempo_inicio_s": 30,
         "confirmar_acciones_ia": True,
+        "ordenes_rapidas": False,  # reglas fijas al instante, sin pensar
+        "estilo": "",  # forma de hablar pedida por el usuario
     },
     "voz": {
         "microfono": "",
@@ -40,11 +51,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "voz_tts": "",
         "velocidad": 180,
         "volumen": 0.9,
+        "idioma": "es",
+        "oido": "small",  # modelo de Whisper; si no está descargado se usa Vosk
+        "atajo": "ctrl+alt+n",  # atajo global para hablar; "" lo desactiva
+        "voz_natural": "es_ES-davefx-medium",  # voz de Piper; "" o sin descargar: la de Windows
     },
     "sistema": {
         "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",
         "paso_volumen": 10,
         "confirmar_cierre": True,
+        "iniciar_con_windows": False,
     },
     "aplicaciones": {
         "vscode": {
@@ -174,7 +190,7 @@ def _strings(value: Any) -> bool:
 def validate_config(cfg: dict) -> list[str]:
     """Devuelve la lista de errores (vacía si la configuración es válida)."""
     errors: list[str] = []
-    for section in ("interfaz", "ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
+    for section in ("archivos", "interfaz", "ollama", "voz", "sistema", "aplicaciones", "webs", "macros"):
         if not isinstance(cfg.get(section), dict):
             errors.append(f"La sección '{section}' debe ser un objeto.")
     if not isinstance(cfg.get("accesos_rapidos"), list):
@@ -183,6 +199,16 @@ def validate_config(cfg: dict) -> list[str]:
         return errors
 
     ollama, voz, sistema = cfg["ollama"], cfg["voz"], cfg["sistema"]
+    if cfg["archivos"].get("permiso_protegidas") not in PERMISSION_MODES:
+        errors.append("archivos.permiso_protegidas debe ser preguntar, prohibir o sin_preguntar.")
+    if not isinstance(ollama.get("estilo"), str) or len(ollama["estilo"]) > 200:
+        errors.append("ollama.estilo debe ser un texto de 200 caracteres como mucho.")
+    if cfg["interfaz"].get("idioma") not in ("es", "en", "de", "fr"):
+        errors.append("interfaz.idioma debe ser es, en, de o fr.")
+    for section, key in (("archivos", "powershell_sin_preguntar"), ("interfaz", "segundo_plano"),
+                         ("sistema", "iniciar_con_windows")):
+        if not isinstance(cfg[section].get(key), bool):
+            errors.append(f"{section}.{key} debe ser verdadero o falso.")
     if not isinstance(ollama.get("url"), str) or not is_loopback_url(ollama["url"]):
         errors.append("ollama.url debe apuntar a este equipo (http://localhost:PUERTO).")
     if not isinstance(ollama.get("modelo"), str) or not ollama["modelo"].strip():
@@ -202,9 +228,24 @@ def validate_config(cfg: dict) -> list[str]:
         errors.append("voz.velocidad debe estar entre 80 y 350.")
     if not _number(voz.get("volumen"), 0, 1):
         errors.append("voz.volumen debe estar entre 0 y 1.")
-    for section, key in (("ollama", "confirmar_acciones_ia"), ("voz", "escucha_continua"),
+    if voz.get("idioma") not in ("es", "en", "de", "fr"):
+        errors.append("voz.idioma debe ser es, en, de o fr.")
+    if not isinstance(voz.get("voz_natural"), str) or voz.get("oido") not in ("small", "medium"):
+        errors.append("voz.voz_natural u oido no son válidos.")
+    if not isinstance(cfg["ollama"].get("modelo_vision"), str):
+        errors.append("ollama.modelo_vision debe ser texto.")
+    try:
+        if voz.get("atajo"):
+            hotkey.parse(voz["atajo"])
+        elif voz.get("atajo") != "":
+            errors.append("voz.atajo debe ser texto.")
+    except (ValueError, AttributeError) as exc:
+        errors.append(str(exc))
+    for section, key in (("ollama", "ordenes_rapidas"), ("ollama", "confirmar_acciones_ia"),
+                         ("voz", "escucha_continua"),
                          ("voz", "respuesta_hablada"), ("sistema", "confirmar_cierre"),
-                         ("interfaz", "intro"), ("interfaz", "animaciones")):
+                         ("interfaz", "intro"), ("interfaz", "animaciones"),
+                         ("interfaz", "tutorial_visto")):
         if not isinstance(cfg[section].get(key), bool):
             errors.append(f"{section}.{key} debe ser true o false.")
     if not isinstance(sistema.get("carpeta_capturas"), str) or not sistema["carpeta_capturas"].strip():

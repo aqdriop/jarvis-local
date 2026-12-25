@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from . import natural
 from .config_manager import FROZEN, ConfigManager, expand_path
 from .rules import normalize
 
@@ -103,6 +104,11 @@ def list_microphones() -> list[tuple[int, str]]:
             info = audio.get_device_info_by_host_api_device_index(host["index"], position)
             if info.get("maxInputChannels", 0) > 0:
                 devices.append((info["index"], info["name"]))
+        if not devices:  # algunos equipos ponen el micrófono en otra API: se mira en todas
+            for index in range(audio.get_device_count()):
+                info = audio.get_device_info_by_index(index)
+                if info.get("maxInputChannels", 0) > 0:
+                    devices.append((index, info["name"]))
         return devices
     finally:
         audio.terminate()
@@ -161,13 +167,20 @@ class VoiceListener:
 
     def __init__(self, config: ConfigManager, on_command: Callable[[str], None],
                  on_state: Callable[[str, str], None], is_speaking: Callable[[], bool],
-                 speech_ended_at: Callable[[], float]):
+                 speech_ended_at: Callable[[], float],
+                 on_dictation: Callable[[str], None] | None = None,
+                 on_dictation_end: Callable[[], None] | None = None):
         self.config = config
         self.on_command = on_command
         self.on_state = on_state
         self.is_speaking = is_speaking
         self.speech_ended_at = speech_ended_at
+        self.on_dictation = on_dictation or (lambda text: None)
+        self.on_dictation_end = on_dictation_end or (lambda: None)
+        self._dictate = threading.Event()
+        self._dictated = False  # hay un dictado abierto del que aún no se ha avisado el final
         self.transcriber = Transcriber()
+        self.whisper = natural.Whisper()
         self._once = threading.Event()
         self._continuous = threading.Event()
         self._reload = threading.Event()
@@ -179,6 +192,23 @@ class VoiceListener:
     def listen_once(self) -> None:
         self._once.set()
         self._wake.set()
+
+    def set_dictation(self, enabled: bool) -> None:
+        """Micrófono abierto sin límite; cada frase se entrega sin ejecutarla."""
+        if enabled:
+            self._once.clear()
+            self._dictated = True
+            self._dictate.set()
+            self._wake.set()
+        elif self._dictate.is_set():
+            self._dictate.clear()  # la frase que se esté diciendo aún se entrega
+        elif not self._dictated:
+            self.on_dictation_end()  # no había nada abierto
+
+    def _finish_dictation(self) -> None:
+        if self._dictated and not self._dictate.is_set():
+            self._dictated = False
+            self.on_dictation_end()
 
     def set_continuous(self, enabled: bool) -> None:
         if enabled:
@@ -210,13 +240,15 @@ class VoiceListener:
         self._thread.join(timeout=2)
 
     def _wanted(self) -> bool:
-        return (self._once.is_set() or self._continuous.is_set()) and not self._closing.is_set()
+        active = self._once.is_set() or self._continuous.is_set() or self._dictate.is_set()
+        return active and not self._closing.is_set()
 
     def _run(self) -> None:
         while not self._closing.is_set():
             self._wake.wait(0.5)
             self._wake.clear()
             if not self._wanted():
+                self._finish_dictation()
                 continue
             try:
                 self._session()
@@ -228,7 +260,9 @@ class VoiceListener:
     def _fail(self, message: str) -> None:
         self._once.clear()
         self._continuous.clear()
+        self._dictate.clear()
         self.on_state("error", message)
+        self._finish_dictation()
 
     def _device_index(self, name: str) -> int | None:
         devices = list_microphones()
@@ -243,12 +277,31 @@ class VoiceListener:
         self.on_state("aviso", f"El micrófono «{name}» no está disponible; uso el predeterminado.")
         return None
 
+    def _hear(self, audio) -> str:
+        """Con Whisper si está descargado; si no, Vosk (solo español)."""
+        voz = self.config.section("voz")
+        data = audio.get_raw_data(convert_rate=16000, convert_width=2)
+        if natural.has_ear(voz["oido"]):
+            try:
+                return self.whisper.transcribe(data, voz["oido"], voz["idioma"])
+            except Exception as exc:
+                self.on_state("aviso", f"El oído mejorado ha fallado; uso el básico. {exc}")
+        return self.transcriber.transcribe(data) if self.transcriber._model else ""
+
     def _session(self) -> None:
         """Mantiene el micrófono abierto mientras haya algo que escuchar."""
         voz = self.config.section("voz")
         self._reload.clear()
         self.on_state("procesando", "Cargando el modelo de voz…")
-        self.transcriber.load(voz["ruta_modelo_vosk"])
+        if natural.has_ear(voz["oido"]):
+            try:
+                self.transcriber.load(voz["ruta_modelo_vosk"])
+            except VoiceError:
+                pass  # con Whisper no hace falta
+        else:
+            if voz["idioma"] != "es":
+                raise VoiceError("Para escuchar en otro idioma descarga el oído mejorado en Configuración → Voz.")
+            self.transcriber.load(voz["ruta_modelo_vosk"])
         try:
             import speech_recognition as sr
         except ImportError as exc:
@@ -265,30 +318,41 @@ class VoiceListener:
             recognizer.adjust_for_ambient_noise(source, duration=0.4)
             announced = None
             while self._wanted() and not self._reload.is_set():
+                self._finish_dictation()
                 if self.is_speaking():
                     time.sleep(0.1)  # evita que Nova se escuche a sí misma
                     announced = None
                     continue
-                once = self._once.is_set()
-                state = "escuchando" if once or time.monotonic() < awaiting_until else "esperando"
+                once, dictating = self._once.is_set(), self._dictate.is_set()
+                if dictating:
+                    state = "dictando"
+                else:
+                    state = "escuchando" if once or time.monotonic() < awaiting_until else "esperando"
                 if state != announced:
                     self.on_state(state, "")
                     announced = state
                 started = time.monotonic()
                 try:
-                    audio = recognizer.listen(source, timeout=6 if once else 3, phrase_time_limit=12)
+                    timeout = 1 if dictating else 6 if once else 3
+                    audio = recognizer.listen(source, timeout=timeout, phrase_time_limit=12)
                 except sr.WaitTimeoutError:
                     if once and self._once.is_set():
                         self._once.clear()
                         self.on_state("aviso", "No he oído nada.")
                     continue
-                if not self._wanted():
+                if not self._wanted() and not (dictating and self._dictated):
                     break
                 if self.is_speaking() or self.speech_ended_at() > started:
                     continue
+                if dictating:
+                    announced = None
+                    text = self._hear(audio)
+                    if text and self._dictated:
+                        self.on_dictation(text)
+                    continue
                 self.on_state("procesando", "")
                 announced = None
-                text = self.transcriber.transcribe(audio.get_raw_data(convert_rate=16000, convert_width=2))
+                text = self._hear(audio)
                 if self._once.is_set():
                     self._once.clear()
                     if text:
@@ -310,11 +374,20 @@ class VoiceListener:
                         if strict_wake or _IMPERATIVES.match(normalize(text)):
                             self.on_command(text)
                     # Sin palabra clave, lo oído se descarta y no se guarda.
+        self._finish_dictation()
         if not self._wanted():
             self.on_state("inactivo", "")
 
 
 # --- Síntesis ------------------------------------------------------------------
+def speakable(text: str) -> str:
+    """Lo que se lee en voz alta: sin direcciones web, sin rutas completas y sin código."""
+    text = re.sub(r"```.*?(```|$)", " ", text, flags=re.S)
+    text = re.sub(r"(?:https?://|www\.)([^/\s]+)\S*", lambda m: m[1].removeprefix("www.").split(".")[0], text)
+    text = re.sub(r"(?:[A-Za-z]:\\|(?<!\w)/(?=\w+/))(?:[^\\/\n:*?\"<>|]+[\\/])+([^\\/\n:*?\"<>|,;]+)", r"\1", text)
+    return re.sub(r"[*_`#]+", "", text).strip()
+
+
 class Speaker:
     """Hilo propio para pyttsx3 (SAPI5 exige usar el motor desde un solo hilo)."""
 
@@ -332,7 +405,8 @@ class Speaker:
         self._thread.start()
 
     def say(self, text: str, force: bool = False) -> None:
-        if force or self.config.section("voz")["respuesta_hablada"]:
+        text = speakable(text)
+        if text and (force or self.config.section("voz")["respuesta_hablada"]):
             self.speaking.set()
             self._items.put((self._generation, text[:1500]))
 
@@ -365,8 +439,11 @@ class Speaker:
             if item is None:
                 return
             generation, text = item
+            engine = None
             try:
-                if pyttsx3 is None:
+                if generation is not None and generation == self._generation and self._natural(generation, text):
+                    pass
+                elif pyttsx3 is None:
                     if generation is None:
                         self.on_voices([])
                 elif generation is None:
@@ -374,6 +451,7 @@ class Speaker:
                     self.on_voices([(v.id, v.name) for v in engine.getProperty("voices")])
                 elif generation == self._generation:
                     self._speak(pyttsx3, generation, text)
+
             except Exception as exc:
                 self.on_warning(f"No se pudo reproducir la voz: {exc}")
             finally:
@@ -383,6 +461,36 @@ class Speaker:
                     self.ended_at = time.monotonic()
                     if self._items.empty():
                         self.speaking.clear()
+
+    def _natural(self, generation: int, text: str) -> bool:
+        """Habla con la voz de Piper elegida. False: usar la voz de Windows."""
+        voz = self.config.section("voz")
+        voice = natural.choose_voice(voz["voz_natural"], voz["idioma"])
+        if not voice:
+            return False
+        audio = stream = None
+        try:
+            import pyaudio
+
+            if not has_output_device():
+                return False
+            audio = pyaudio.PyAudio()
+            for rate, data in natural.synthesize(voice, text, voz["velocidad"] / 180, voz["volumen"]):
+                if stream is None:
+                    stream = audio.open(format=pyaudio.paInt16, channels=1, rate=rate, output=True)
+                for start in range(0, len(data), 4096):
+                    if generation != self._generation:
+                        return True
+                    stream.write(data[start:start + 4096])
+            return True
+        except Exception as exc:
+            self.on_warning(f"La voz natural ha fallado; uso la de Windows. {exc}")
+            return False
+        finally:
+            if stream:
+                stream.close()
+            if audio:
+                audio.terminate()
 
     def _speak(self, pyttsx3, generation: int, text: str) -> None:
         if not has_output_device():  # sin salida de audio, SAPI no termina nunca

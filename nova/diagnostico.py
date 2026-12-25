@@ -76,6 +76,17 @@ def _voz_salida(_config) -> str:
     return f"{len(voices)} voz(ces): {', '.join(voices)}"
 
 
+def _voz_natural(_config) -> str:
+    import ctranslate2
+    import faster_whisper  # noqa: F401
+    from piper_tts import PiperVoice  # noqa: F401
+    from piper_tts.voice import ESPEAK_DATA_DIR
+
+    if not Path(ESPEAK_DATA_DIR).is_dir():
+        raise RuntimeError("faltan los datos de pronunciación de Piper")
+    return f"Piper y Whisper listos (ctranslate2 {ctranslate2.__version__})"
+
+
 def _volumen(_config) -> str:
     from .actions import SystemActions
 
@@ -101,6 +112,7 @@ CHECKS = (
     ("Modelo de voz", _modelo_voz),
     ("Micrófono", _microfono),
     ("Voz de salida", _voz_salida),
+    ("Voz natural y oído mejorado", _voz_natural),
     ("Volumen", _volumen),
     ("Pantalla", _pantalla),
 )

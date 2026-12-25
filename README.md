@@ -1,11 +1,14 @@
 # Nova AI
 
+> **Beta pública.** Página de presentación: <https://aqdriop.github.io/jarvis-local/> · Descargas: [releases](https://github.com/aqdriop/jarvis-local/releases) · Léelo todo en [qué está comprobado y qué no](#qué-está-comprobado-y-qué-no).
+
 Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
 
 - Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
-- Chat por texto y voz, botón **Escuchar** y escucha continua opcional con la palabra «Nova».
-- Órdenes directas sin IA: abrir aplicaciones y webs, buscar, volumen, capturas, bloquear, cerrar ventanas y macros.
-- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:1.5b` por defecto).
+- Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
+- Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
+- La IA decide los pasos con herramientas. Abrir, buscar, volumen, capturas y macros funcionan también sin IA, con reglas fijas.
+- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:7b` por defecto).
 - Macros declarativas, accesos rápidos, configuración editable e historial.
 
 ## Índice
@@ -95,7 +98,7 @@ winget install -e --id Ollama.Ollama
 O usa el instalador de <https://ollama.com/download/windows>. Abre una ventana nueva de PowerShell y descarga el modelo (alrededor de 1 GB):
 
 ```powershell
-ollama pull qwen2.5:1.5b
+ollama pull qwen2.5:7b
 ```
 
 También puedes hacerlo desde **Configuración → IA local → Descargar modelo…**, que pide confirmación.
@@ -150,9 +153,70 @@ El lanzador `pyw main.pyw` usa el Python global, no el entorno virtual; solo sir
 | Parar | «cancela», o el botón **Cancelar** |
 | Ayuda | «ayuda» |
 
-Cualquier otra cosa se consulta a la IA local. Cuando la IA interpreta que pides una acción, Nova la describe y pide confirmación.
+Cualquier otra cosa la piensa la IA local, que decide qué herramientas usar (ver abajo).
 
-**Escuchar** graba una sola orden, sin palabra clave. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
+**Dictar** (el botón del micrófono) deja el micrófono abierto, sin límite de silencio, y no envía nada hasta que vuelves a pulsarlo o das a `Enter`. Para corregir:
+
+- Toca una palabra y di o escribe la buena, o pulsa su ✕.
+- Di «borra la última palabra», «borra la palabra X», «cambia X por Y», «selecciona la palabra X» o «borrar todo».
+
+El tutorial se puede saltar con `Esc` y repetir en **Configuración → Apariencia**.
+
+### El agente: carpetas, archivos y tu PC
+
+Pídelo con tus palabras («crea en el escritorio una carpeta cocina con un script de Python llamado ejecutador», «ahora llámala Agua», «ordena mis fotos»). No hay frases fijas: el modelo decide los pasos y Nova le da herramientas para listar, buscar, leer, crear, escribir, mover, copiar y eliminar archivos, abrir programas y webs, buscar en internet, cambiar el volumen, hacer capturas, ejecutar macros y, lanzar comandos de PowerShell (preguntando, salvo que lo desactives).
+
+- En el chat aparece una terminal con lo que va haciendo. Toca el logo de Nova para abrir el **Taller**: los pasos, lo que piensa y la terminal en directo.
+- «deshaz» (o el botón) revierte los cambios de archivos de la última petición. No deshace comandos de PowerShell ni lo hecho por macros.
+- Pide confirmación antes de eliminar, sobrescribir, ejecutar PowerShell o una macro, y en carpetas protegidas (PowerShell y las protegidas se pueden configurar).
+- Puede equivocarse, sobre todo con modelos pequeños: revisa lo que ha hecho. En una prueba de 6 peticiones en un servidor sin gráfica: `qwen2.5:7b` acertó 4, `3b` 3 y `1.5b` 2.
+
+**Permisos.** Para Windows, Archivos de programa, ProgramData, AppData y otros usuarios se aplica **Configuración → Archivos**: preguntar (por defecto), prohibir o hacerlo sin preguntar. Las herramientas de archivos no borran ni mueven las carpetas esenciales ni tocan la propia Nova; un comando de PowerShell que apruebes no tiene ese límite. Si Windows exige administrador, Nova no puede saltárselo. Lo eliminado va a `datos/papelera` (no a la Papelera de Windows) y no se vacía solo.
+
+### Rutinas, recordatorios y atajo
+
+- **Atajo global:** `Ctrl + Alt + N` hace que Nova escuche desde cualquier programa (se cambia en **Configuración → Voz**).
+- **Recordatorios:** «avísame en 20 minutos», «recuérdame mañana a las 9 entregar el trabajo», o en la sección **Rutinas y avisos**. Solo avisan con Nova abierta; los que venzan con ella cerrada se muestran al abrirla.
+- **Rutinas:** varias tareas con un nombre («crea una rutina modo estudio que…»), que puedes pedir o programar a una hora. Al pedírselo a la IA, te enseña lo que guardará. Lo delicado sigue pidiendo confirmación al ejecutarse.
+
+**Respuestas rápidas:** por defecto la IA decide todo, también «abre YouTube». Si tu equipo es lento, actívalas en **Configuración → IA local**. Si Ollama o el modelo no están, las órdenes básicas usan reglas fijas.
+
+### Voz, idiomas y visión
+
+- **Voz natural (Piper) y oído mejorado (Whisper):** en **Configuración → Voz**, pulsa **Descargar** en cada uno. Se descargan una vez (voz ≈ 60–110 MB; oído ≈ 0,5 o 1,5 GB) y funcionan sin Internet. Whisper corre en el procesador: tarda unos segundos por frase según tu equipo.
+- **Idiomas:** español, inglés, alemán y francés para hablar y responder. Fuera del español hace falta el oído mejorado; la interfaz sigue en español.
+- **Visión:** en **Configuración → IA local**, **Descargar visión** (`qwen2.5vl:3b`, unos 3 GB). Después pregunta «¿qué hay en mi pantalla?».
+
+Piper (`piper-tts`) tiene licencia GPL-3.0 y `pystray` (el icono junto al reloj) LGPL-3.0; tenlo en cuenta si vas a distribuir Nova.
+
+### Personalidad y memoria
+
+- «Háblame como un pirata», «sé muy breve» o «vuelve a hablar normal». También en **Configuración → Memoria**.
+- «Recuerda que mi carpeta de clase es Documentos/Instituto». Se guarda en `datos/memoria.json` y se puede borrar
+  en la misma pestaña. Si Nova acaba de leer un archivo, pide permiso antes de recordar algo.
+
+### Menús en otros idiomas
+
+En **Configuración → Apariencia → Idioma de los menús**: español, inglés, alemán o francés. Los mensajes que genera
+el motor (el detalle de las confirmaciones, errores, pasos de macros y avisos de actividad) siguen en español.
+El idioma **hablado** es otro ajuste, en **Configuración → Voz**; las correcciones del dictado siguen a ese.
+
+### Junto al reloj
+
+En **Configuración → Apariencia**, ambas opciones desactivadas por defecto:
+
+- **Iniciar con Windows**: arranca escondida. Un aviso o una confirmación muestran la ventana.
+- **Al cerrar la ventana, seguir junto al reloj**. Para salir, botón derecho en el icono → **Salir**.
+
+### PowerShell sin preguntar
+
+**Configuración → Archivos**. Desactivado por defecto. Si se activa, los comandos se ejecutan sin confirmación,
+salvo cuando en esa petición Nova haya leído archivos, carpetas o la pantalla. Con las carpetas protegidas
+en «Prohibido», PowerShell queda desactivado.
+
+### Elegir el modelo de IA
+
+En **Configuración → IA local** hay tres botones: `qwen2.5:1.5b` (1 GB, cualquier equipo), `qwen2.5:3b` (2 GB) y `qwen2.5:7b` (4,7 GB, recomendado con una gráfica de 8 GB). Si no está descargado, Nova ofrece descargarlo. **Escucha continua** requiere empezar por «Nova» («Nova, sube el volumen»), o decir «Nova» y dar la orden en los 8 segundos siguientes. El indicador de arriba muestra cuándo el micrófono está abierto.
 
 **Parada de emergencia de macros:** lleva el ratón a una esquina de la pantalla.
 
@@ -162,7 +226,7 @@ La intro se puede saltar con un clic, `Esc` o `Intro`. En **Configuración → A
 
 ### Velocidad de las respuestas
 
-Las órdenes directas no usan la IA y responden al momento. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 5,6–7,4 s a 2,1–4,1 s (dos mediciones; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
+Con «Respuestas rápidas» activadas (o sin IA disponible), las órdenes cortas responden al momento; si no, pasan por el modelo. En las preguntas abiertas, Nova carga el modelo al arrancar, lo mantiene en memoria 30 minutos y empieza a hablar al terminar la primera frase, con respuestas cortas. En el servidor de pruebas, hasta la primera frase se pasó de 5,6–7,4 s a 2,1–4,1 s (dos mediciones; tu tiempo depende del procesador y la tarjeta gráfica). A cambio, el modelo ocupa memoria mientras Nova está abierta.
 
 ## Configuración
 
@@ -170,10 +234,10 @@ Todo se guarda en `config.json`. Casi todo se puede editar desde la interfaz; `a
 
 | Sección | Claves principales |
 |---|---|
-| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `confirmar_acciones_ia` |
-| `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen` |
+| `ollama` | `url` (solo local), `modelo`, `ruta` de `ollama.exe`, `tiempo_inicio_s`, `ordenes_rapidas` |
+| `voz` | `microfono`, `ruta_modelo_vosk`, `palabra_clave`, `variantes_palabra_clave`, `escucha_continua`, `respuesta_hablada`, `voz_tts`, `velocidad`, `volumen`, `atajo` |
 | `sistema` | `carpeta_capturas`, `paso_volumen`, `confirmar_cierre` |
-| `interfaz` | `intro`, `animaciones` |
+| `interfaz` | `intro`, `animaciones`, `tutorial_visto` |
 | `aplicaciones` | `nombre`, `alias`, `rutas` (admiten `%VARIABLES%` y `*`), `proceso`, `argumentos` |
 | `webs` | `nombre`, `alias`, `url` |
 | `accesos_rapidos` | `etiqueta`, `tipo` (`app` o `web`), `destino` |
@@ -184,6 +248,25 @@ Vienen configurados VS Code, Roblox Studio, Bloc de notas, Calculadora, YouTube,
 Los alias como «estudio de juegos» existen porque el modelo de voz pequeño no conoce la palabra «Roblox».
 
 ## Macros
+
+### Grabar una macro (lo más fácil)
+
+1. En **Accesos y macros**, pulsa **● Grabar macro**. Nova se minimiza.
+2. Haz los pasos como siempre: clics, dobles clics, arrastrar, rueda, mover el ratón y teclear.
+3. Pulsa **Ctrl + Mayús + F9** (o vuelve a Nova y pulsa **Terminar grabación**).
+4. Ponle nombre y guarda. Para repetirla, pulsa **▶ Ejecutar** o di «ejecuta la macro» y su nombre.
+
+Conviene saber:
+
+- **No grabes contraseñas:** lo tecleado se guarda como texto en `config.json`.
+- Los clics se repiten en las mismas coordenadas. Nova vuelve a poner la ventana donde estaba, pero si el contenido cambia (una lista que se desplaza, otra resolución o escala) pueden caer en otro sitio.
+- Para que la macro abra el programa, ábrelo durante la grabación, o empieza con él ya abierto y déjalo así al ejecutarla.
+- **Para detenerla**, mueve el ratón mientras Nova lo está moviendo, pulsa **Cancelar** o llévalo a una esquina.
+- En los clics grabados Nova no sabe qué botón es: solo confirma al empezar. Marca con `"critico": true` los pasos delicados.
+- Las teclas mantenidas a la vez (por ejemplo, W y espacio) se repiten una detrás de otra. No se graban las ventanas de administrador.
+- Máximo 5 minutos por grabación.
+
+### Editar a mano
 
 Se editan en **Configuración → Macros** (JSON) o en `config.json`.
 
@@ -206,12 +289,15 @@ Se editan en **Configuración → Macros** (JSON) o en `config.json`.
 | `abrir_app` | `app` | |
 | `abrir_web` | `url` (http o https) | |
 | `esperar` | `segundos` (máximo 600) | |
-| `esperar_ventana` | `titulo` (texto o lista) | `timeout`, `activar` |
-| `teclas` | `teclas` (`"ctrl+s"`) | `ventana` |
+| `esperar_ventana` | `titulo` (texto o lista) | `timeout`, `activar`, `posicion`, `maximizada` |
+| `teclas` | `teclas` (`"ctrl+s"`) | `ventana`, `duracion` (mantener) |
 | `escribir` | `texto` (máximo 5000 caracteres) | `ventana` |
-| `clic` | `x`, `y` | `boton`, `clics`, `ventana` |
+| `clic` | `x`, `y` | `boton`, `clics`, `modificadores`, `ventana` |
 | `clic_imagen` | `imagen` | `timeout`, `confianza` (0.5 a 1), `ventana` |
 | `captura` | | |
+| `mover` | `puntos` (`[[ms, x, y], …]`) | |
+| `arrastrar` | `puntos` | `boton`, `modificadores`, `ventana` |
+| `rueda` | `x`, `y`, `muescas` (negativo: abajo) | `horizontal`, `ventana` |
 | `confirmar` | `mensaje` | |
 
 Todos los pasos admiten además `descripcion` y `critico`.
@@ -243,14 +329,14 @@ Texto ──┐
 Voz ────┘       │              │
  (Vosk)         │          sin coincidencia
                 │              ▼
-                │        Ollama (localhost): clasificar o conversar
+                │        Ollama (localhost): agente con herramientas
                 ▼
           cola de eventos ─► puente pywebview ─► interfaz web
 ```
 
 El micrófono, la síntesis, los comandos, las macros y las llamadas a Ollama van en hilos aparte. La interfaz es una página local (`nova/ui/web`) que recoge los eventos y solo puede llamar a los métodos de `nova/ui/api.py`.
 
-El modelo de lenguaje nunca ejecuta nada. Propone un JSON con una operación de una lista cerrada, que se valida contra la configuración y contra lo que de verdad escribiste.
+El modelo de lenguaje elige herramientas; `agent.py` las valida y ejecuta, y pide confirmación en lo delicado.
 
 ```
 jarvis-local/
@@ -263,11 +349,15 @@ jarvis-local/
 │   ├── diagnostico.py       Autocomprobación de la instalación
 │   ├── assistant.py         Coordinación, confirmaciones y ciclo de vida
 │   ├── rules.py             Órdenes directas en español
-│   ├── ai_intents.py        Clasificación con IA y su validación
+│   ├── agent.py             El agente: herramientas y bucle
+│   ├── files.py             Archivos, permisos y deshacer
+│   ├── agenda.py            Recordatorios y rutinas
+│   ├── hotkey.py            Atajo de teclado global
 │   ├── ollama_client.py     API local y arranque o parada del servidor
 │   ├── voice.py             Micrófono, Vosk y pyttsx3
 │   ├── actions.py           Aplicaciones, webs, volumen, capturas, ventanas
 │   ├── macro_engine.py      Validación y ejecución de macros
+│   ├── recorder.py          Grabador de ratón y teclado
 │   ├── win32.py             Llamadas a la API de Windows
 │   ├── config_manager.py    Carga, validación y guardado
 │   ├── history.py           Historial persistente
@@ -298,8 +388,9 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 **Comprobado allí:**
 
 - Instalador en una carpeta con espacios y ñ: instalar, diagnóstico del `.exe`, abrir, cerrar, actualizar y desinstalar.
-- Instalación de `requirements.txt` y 58 pruebas unitarias.
+- Instalación de `requirements.txt` y 90 pruebas unitarias.
 - Escritura con tildes, emoji y símbolos; clic; búsqueda de imagen; imagen ausente; parada de emergencia.
+- Grabación real de ratón y teclado y repetición con la ventana movida de sitio, también desde el botón.
 - Cierre de ventanas, macro completa en el Bloc de notas y capturas.
 - Volumen y silencio contra un dispositivo de audio virtual.
 - Arranque y parada de Ollama por Nova, respeto de un servidor ajeno, descarga del modelo, chat y clasificación.
@@ -318,7 +409,7 @@ Las pruebas automáticas se ejecutan en GitHub Actions sobre `windows-latest`, q
 
 Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen la variación entre ejecuciones. No equivale a tu voz.
 
-| Voz | Botón «Escuchar» | Continua con «Nova» | Activaciones falsas |
+| Voz | Frase suelta, sin palabra clave | Continua con «Nova» | Activaciones falsas |
 |---|---|---|---|
 | España 1 | 12–13 de 14 | 5–7 de 14 | 0/8 |
 | España 2 | 12–13 de 14 | 13 de 14 | 0/8 |
@@ -326,10 +417,10 @@ Con tres voces sintéticas en español y 14 órdenes por voz; los rangos recogen
 
 ## Limitaciones conocidas
 
-- **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El botón **Escuchar** no depende de la palabra clave.
+- **«Nova» se reconoce mal según la voz.** El modelo pequeño suele oír «no va», «no da» o «no». Algunas variantes se aceptan, con filtros para evitar activaciones. Si te falla, cambia la palabra clave en **Configuración → Voz**: en una prueba con esas voces sintéticas, «computadora» y «sistema» se reconocieron 8/8 veces. El dictado no depende de la palabra clave.
 - El modelo Vosk pequeño se equivoca con nombres propios e inglés. Añade como alias lo que veas transcrito.
-- `qwen2.5:1.5b` es muy pequeño: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
-- Nova no escucha mientras habla. Para interrumpirla, pulsa **Escuchar** o **Cancelar**.
+- `qwen2.5:1.5b` y `3b` son pequeños: puede dar respuestas erróneas o con un español torpe, y clasificar mal una petición. No te fíes de sus datos sin comprobarlos. Un modelo mayor mejora a cambio de memoria y tiempo.
+- Nova no escucha mientras habla. Para interrumpirla, pulsa el micrófono o **Cancelar**.
 - El control de ratón y teclado no funciona con la sesión bloqueada ni sobre ventanas de administrador (salvo que Nova también lo sea, cosa no recomendada).
 - El instalador no está firmado; Windows SmartScreen o el antivirus pueden avisar. No incluye Ollama.
 
@@ -353,7 +444,7 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | 6 | Poner una ruta de Ollama inexistente con Ollama cerrado | Error claro; «toma una captura» sigue funcionando |
 | 7 | Preguntar «¿Qué es la fotosíntesis?» | La respuesta aparece poco a poco |
 | 8 | Elegir un modelo no instalado | Instrucciones o descarga con confirmación |
-| 9 | Pulsar **Escuchar** y decir «sube el volumen» | Se transcribe y sube el volumen |
+| 9 | Pulsar el micrófono, decir «sube el volumen» y pulsarlo otra vez | Aparece el texto y, al enviar, sube el volumen |
 | 10 | Activar escucha continua y decir «Nova, qué hora es» | Responde; sin «Nova» no hace nada |
 | 11 | Desconectar o desactivar el micrófono | Error visible, sin cierre |
 | 12 | Cambiar voz, velocidad y volumen y pulsar **Probar** | Se oye el cambio |
@@ -372,7 +463,7 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | Síntoma | Qué hacer |
 |---|---|
 | «No se encontró Ollama» | Instálalo o indica `ollama.exe` en **Configuración → IA local** |
-| «Falta el modelo» | `ollama pull qwen2.5:1.5b` |
+| «Falta el modelo» | `ollama pull qwen2.5:7b` |
 | Error del modelo de voz | Repite el paso 3 o revisa la carpeta configurada |
 | No oye nada | Elige el micrófono y revisa los permisos de Windows |
 | Falla `pip install` | Comprueba `.\.venv\Scripts\python.exe --version`: debe ser 3.11 de 64 bits |

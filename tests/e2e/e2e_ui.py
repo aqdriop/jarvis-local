@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from common import ROOT, check, finish, note, publish
@@ -20,12 +21,18 @@ win32.set_dpi_awareness()
 work = Path(tempfile.mkdtemp())
 
 
-def shot(name, width=1000):
+def shot_full(name, width=1000):
+    """Captura sin traer Nova al frente."""
+    shot(name, width, focus=False)
+
+
+def shot(name, width=1000, focus=True):
     from PIL import ImageGrab
 
-    handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
-    win32.activate_window(handle)
-    time.sleep(0.3)
+    if focus:
+        handle = next(w.handle for w in win32.list_windows() if w.title == "Nova AI")
+        win32.activate_window(handle)
+        time.sleep(0.3)
     image = ImageGrab.grab().convert("RGB")
     image.thumbnail((width, width))
     for quality in (70, 55, 40, 28):
@@ -44,9 +51,12 @@ def ui():
     from nova.ui.app import create
 
     config = ConfigManager(work / "config.json")
+    data = config.snapshot()
+    data["ollama"]["ordenes_rapidas"] = True  # aquí se prueba la ventana; el agente se evalúa aparte
+    config.save(data)
     events = EventBus()
     assistant = Assistant(config, events, History(work / "historial.jsonl"))
-    window, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
+    window, _, _ = create(config, assistant, x=0, y=0, width=1024, height=728)
     failures, results = [], {}
 
     def js(code):
@@ -63,6 +73,139 @@ def ui():
     def send(text):
         js(f"document.getElementById('input').value = {text!r};"
            "document.getElementById('composer').requestSubmit()")
+
+    def record_from_ui():
+        """Botón «Grabar macro»: minimizar, grabar, guardar y ejecutar desde la interfaz."""
+        from e2e_grabar import Diana, expected, perform
+
+        def click(element):
+            time.sleep(0.8)
+            js(f"document.getElementById('{element}').click()")
+
+        diana = Diana()
+        try:
+            js("window.nova.show('quick')")
+            click("record")
+            wait_js("!document.getElementById('modal').hidden")
+            click("modalYes")
+            wait_js("!document.getElementById('recording').hidden")
+            time.sleep(2)
+            shot_full("grabando")
+            handle = next(w.handle for w in win32.list_windows() if w.title == "NovaDiana")
+            win32.activate_window(handle)
+            perform(diana)
+            wait_js("!document.getElementById('recorded').hidden")
+            time.sleep(1)
+            shot("grabado")
+            js("document.getElementById('recordedName').value = 'Prueba grabada'")
+            js("document.getElementById('recordedForm').requestSubmit()")
+            wait_js("document.getElementById('recorded').hidden")
+        finally:
+            diana.close()
+        saved = assistant.config.section("macros")["prueba_grabada"]
+        results["grabados"] = len(saved["pasos"])
+        diana = Diana("600x340+380+300")
+        try:
+            js("window.pywebview.api.run_macro('prueba_grabada')")
+            wait_js("!document.getElementById('modal').hidden")
+            click("modalYes")
+            deadline = time.monotonic() + 90
+            while assistant.macro_running and time.monotonic() < deadline:
+                time.sleep(0.5)
+            time.sleep(1.5)
+            results["repetido"] = expected(diana.state())
+        finally:
+            diana.close()
+
+    def tutorial_and_dictation():
+        """Tutorial en el primer arranque y dictado desde el botón del micrófono."""
+        wait_js("!document.getElementById('tour').hidden", 30)
+        time.sleep(2.5)
+        shot("tutorial")
+        for number in range(2, js("window.NovaTour.steps") + 1):
+            js("document.getElementById('tourNext').click()")
+            time.sleep(1.2)
+            if number in (4, 8):
+                shot(f"tutorial-{number}")
+        results["tutorial"] = js("document.getElementById('tourCount').textContent")
+        js("document.getElementById('tourNext').click()")
+        wait_js("document.getElementById('tour').hidden")
+        deadline = time.monotonic() + 10
+        while not assistant.config.section("interfaz")["tutorial_visto"] and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert assistant.config.section("interfaz")["tutorial_visto"]
+        listener = assistant.listener
+
+        def fake_dictation(enabled):  # aquí no hay modelo de voz; el micrófono real se prueba en e2e_voz
+            listener.on_state("dictando" if enabled else "inactivo", "")
+            if not enabled:
+                listener.on_dictation_end()
+
+        listener.set_dictation = fake_dictation
+        js("document.getElementById('orb').click()")
+        wait_js("document.getElementById('orb').dataset.state === 'dictando'", 60)
+        for phrase in ("qué hora", "es", "borra la última palabra", "es"):
+            listener.on_dictation(phrase)
+            time.sleep(0.7)
+        time.sleep(8)
+        results["dictado"] = js("document.getElementById('input').value")
+        assert results["dictado"] == "qué hora es", results
+        assert not any(e["comando"] == "qué hora es" for e in assistant.history.entries(20))
+        shot("dictado")
+        js("document.getElementById('orb').click()")
+        wait_js("document.getElementById('dictation').hidden && !document.getElementById('input').value", 30)
+        time.sleep(2)
+        assert any(e["comando"] == "qué hora es" for e in assistant.history.entries(20))
+        folder = work / "archivos"
+        folder.mkdir()
+        assistant.files.known = {**assistant.files.known, "escritorio": folder}
+        assistant.files.protected = []
+        assistant.files.app_dir, assistant.files.data_dir = work / "nova", work / "datos"
+        events.emit("busy", True)
+        events.emit("agent_start", "crea la carpeta Pruebas Nova con un script", "prueba")
+        events.emit("think", "Primero la carpeta y después el archivo.")
+        with assistant.files.batch("prueba"):  # las herramientas reales; el modelo se evalúa aparte
+            assistant.agent._read_outside, assistant.agent._user_text = False, ""
+            assistant.agent.call("crear_carpeta", {"ruta": "Escritorio/Pruebas Nova"})
+            assistant.agent.call("escribir_archivo", {"ruta": "Escritorio/Pruebas Nova/hola.py",
+                                                      "contenido": "print('hola')\n"})
+        events.emit("busy", False)
+        assert (folder / "Pruebas Nova" / "hola.py").is_file()
+        wait_js("(document.querySelector('.term')?.textContent || '').includes('New-Item')", 30)
+        time.sleep(1)
+        shot("chat-terminal")
+        js("document.querySelector('.msg.nova .avatar').click()")
+        wait_js("!document.getElementById('workspace').hidden")
+        time.sleep(3)
+        shot("taller")
+        assert js("document.querySelectorAll('#wsStage .ws-card.done').length") == 2
+        js("document.getElementById('undo').click()")
+        deadline = time.monotonic() + 30
+        while (folder / "Pruebas Nova").exists() and time.monotonic() < deadline:
+            time.sleep(0.2)
+        assert not (folder / "Pruebas Nova").exists()
+        js("document.getElementById('wsClose').click()")
+        results["archivos"] = "creada, vista y deshecha"
+        js("window.nova.show('agenda')")
+        js("document.getElementById('routineName').value = 'modo prueba';"
+           "document.getElementById('routineSteps').value = 'abre youtube';"
+           "document.getElementById('routineForm').requestSubmit()")
+        wait_js("document.getElementById('routines').textContent.includes('modo prueba')", 30)
+        assert assistant.agenda.find_routine("modo prueba")
+        assistant.agenda.add_reminder("sacar la pizza", datetime.now() + timedelta(seconds=2))
+        wait_js("!document.getElementById('modal').hidden", 30)
+        time.sleep(0.8)
+        shot("aviso")
+        assert "pizza" in js("document.getElementById('modal').textContent")
+        js("document.getElementById('modalYes').click()")
+        wait_js("document.getElementById('modal').hidden")
+        time.sleep(1)
+        shot("agenda")
+        results["agenda"] = "rutina guardada y aviso mostrado"
+        js("window.nova.show('updates')")
+        time.sleep(1)
+        shot("actualizaciones")
+        js("window.nova.show('home')")
 
     def drive():
         try:
@@ -81,11 +224,12 @@ def ui():
             wait_js("document.getElementById('intro').classList.contains('titled')", 90)
             shot("intro-espacio")
             wait_js("document.getElementById('intro').hidden", 90)
+            tutorial_and_dictation()
             time.sleep(2)
             for text in ("ayuda", "qué hora es", "toma una captura", "¿Qué es un agujero negro?"):
                 send(text)
                 time.sleep(2)
-            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 120)
+            wait_js("[...document.querySelectorAll('#log li')].some(l => l.textContent.includes('agujero'))", 420)
             shot("inicio")
             js("window.nova.show('quick'); window.pywebview.api.run_macro('nota_de_prueba')")
             wait_js("!document.getElementById('modal').hidden")
@@ -104,6 +248,7 @@ def ui():
             js("document.getElementById('rate').value = 210; document.getElementById('save').click()")
             wait_js("document.querySelector('#toasts .toast') !== null")
             results["toast"] = js("document.querySelector('#toasts .toast').textContent")
+            record_from_ui()
             js("window.nova.show('history')")
             time.sleep(1.5)
             shot("historial")

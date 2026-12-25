@@ -40,8 +40,10 @@
         <span class="indicator"></span>
         <button data-view="home" class="active"><em>✦</em>Asistente</button>
         <button data-view="quick"><em>⚡</em>Accesos y macros</button>
+        <button data-view="agenda"><em>❖</em>Rutinas y avisos</button>
         <button data-view="settings"><em>⚙</em>Configuración</button>
         <button data-view="history"><em>◷</em>Historial</button>
+        <button data-view="updates"><em>✧</em>Actualizaciones</button>
       </nav>
       <div class="status">
         <div class="chip" id="ollamaChip" data-state="starting"><i></i><span>IA iniciando…</span></div>
@@ -54,9 +56,21 @@
       <!-- ASISTENTE -->
       <section class="view active" id="view-home">
         <div class="chat-column">
-          <header><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito.</p></header>
+          <header class="chat-head">
+            <button type="button" class="avatar big" id="openWorkspace" title="Abrir mi taller"><svg><use href="#logo"/></svg></button>
+            <div><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito. Toca mi logo para verme trabajar.</p></div>
+          </header>
           <div id="chat" aria-live="polite"></div>
           <div class="suggestions" id="suggestions"></div>
+          <div id="dictation" class="glass" hidden>
+            <div class="dictation-head"><b><i></i> <span id="dictationState">Dictando</span></b>
+              <span id="dictationNote" class="muted"></span>
+              <button type="button" id="dictationDiscard" class="ghost">Descartar</button></div>
+            <div id="words"></div>
+            <small class="muted">Toca una palabra y di o escribe la buena. También puedes decir:</small>
+            <small class="muted" id="dictationExamples"></small>
+            <small class="muted">Para enviar: <kbd>Enter</kbd> o el micrófono.</small>
+          </div>
           <form id="composer" class="glass">
             <input id="input" autocomplete="off" placeholder="Escribe una orden o pregunta…" maxlength="2000">
             <button type="submit" class="send" title="Enviar">➤</button>
@@ -64,14 +78,14 @@
         </div>
         <div class="rail">
           <div class="orb-box glass">
-            <button id="orb" data-state="inactivo" title="Escuchar">
+            <button id="orb" data-state="inactivo" title="Dictar">
               <span class="ring"></span><span class="ring"></span><span class="ring"></span>
               <span class="core">
                 <svg viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15Zm6-3.5a6 6 0 0 1-12 0M12 17.5V21m-3 0h6"/></svg>
               </span>
               <span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
             </button>
-            <strong id="orbText">Escuchar</strong>
+            <strong id="orbText">Dictar</strong>
             <button id="cancel" class="ghost">Cancelar</button>
             <label class="switch"><input type="checkbox" id="wakeSwitch"><span></span><b id="wakeLabel">Escucha continua</b></label>
             <label class="switch"><input type="checkbox" id="speechSwitch"><span></span><b>Respuesta por voz</b></label>
@@ -92,7 +106,10 @@
         <header><h1>Accesos <span class="electric">rápidos</span></h1><p>Un clic para abrir, una macro para automatizar.</p></header>
         <div id="shortcuts" class="tiles"></div>
         <div class="split">
-          <div class="scroll"><h2>Macros</h2><div id="macros"></div></div>
+          <div class="scroll">
+            <div class="macros-head"><h2>Macros</h2><button id="record" class="record"><i></i> Grabar macro</button></div>
+            <div id="macros"></div>
+          </div>
           <div class="card glass runner">
             <h3 id="runTitle">Progreso</h3>
             <div class="progress"><i id="progressBar"></i></div>
@@ -114,6 +131,8 @@
           <button data-tab="apps">Aplicaciones</button>
           <button data-tab="webs">Webs y accesos</button>
           <button data-tab="macros">Macros</button>
+          <button data-tab="memory">Memoria</button>
+          <button data-tab="files">Archivos</button>
           <button data-tab="look">Apariencia</button>
         </div>
         <div class="panel glass scroll">
@@ -122,7 +141,12 @@
             <label>Modelo Vosk (carpeta)<span class="inline"><input id="vosk"><button data-browse="folder" data-target="vosk">Examinar</button></span></label>
             <label>Palabra clave<input id="wake"></label>
             <label>Variantes (con comas)<input id="variants"></label>
-            <label>Voz de salida<span class="inline"><select id="voice"></select><button id="testVoice">Probar</button></span></label>
+            <label>Atajo para hablar desde cualquier sitio (vacío: ninguno)<input id="hotkey" placeholder="ctrl+alt+n"></label>
+            <label>Idioma en el que hablamos<select id="language"></select></label>
+            <label>Voz natural<span class="inline"><select id="naturalVoice"></select><button id="getVoice">Descargar</button></span></label>
+            <label>Oído mejorado (Whisper)<span class="inline"><select id="ear"></select><button id="getEar">Descargar</button></span></label>
+            <p id="downloadStatus" class="muted">Se descargan una vez y funcionan sin Internet. Sin ellos, Nova usa la voz de Windows y el oído básico (solo español).</p>
+            <label>Voz de Windows (respaldo)<span class="inline"><select id="voice"></select><button id="testVoice">Probar</button></span></label>
             <label>Velocidad <output id="rateOut"></output><input type="range" id="rate" min="80" max="350" step="10"></label>
             <label>Volumen de la voz <output id="volOut"></output><input type="range" id="volume" min="0" max="1" step="0.05"></label>
             <label>Carpeta de capturas<span class="inline"><input id="captures"><button data-browse="folder" data-target="captures">Examinar</button></span></label>
@@ -132,11 +156,18 @@
           <div class="tab" id="tab-ia">
             <label>Modelo<span class="inline"><input id="model" list="models"><button data-call="refresh_models">Detectar</button></span></label>
             <datalist id="models"></datalist>
+            <div class="models" id="modelPresets">
+              <button type="button" data-model="qwen2.5:1.5b"><b>Rápido</b><span>qwen2.5:1.5b · 1 GB</span><small>Solo para equipos muy justos. Como agente falla mucho.</small></button>
+              <button type="button" data-model="qwen2.5:3b"><b>Equilibrado</b><span>qwen2.5:3b · 2 GB</span><small>Más ligero. Acierta a medias en tareas de varios pasos.</small></button>
+              <button type="button" data-model="qwen2.5:7b"><b>Mejor</b><span>qwen2.5:7b · 4,7 GB</span><small>El de serie. El que mejor actúa como agente. Ideal con gráfica de 8 GB.</small></button>
+            </div>
             <p id="modelInfo" class="muted">Modelos instalados: sin comprobar.</p>
+            <label>Modelo de visión (para «¿qué hay en mi pantalla?»)<span class="inline"><input id="visionModel"><button id="pullVision">Descargar visión…</button></span></label>
             <label>Ruta de ollama.exe (opcional)<span class="inline"><input id="ollamaPath"><button data-browse="exe" data-target="ollamaPath">Examinar</button></span></label>
             <label>Dirección local<input id="ollamaUrl"></label>
             <label>Espera al arrancar (s)<input id="ollamaTimeout" type="number" min="1" max="300"></label>
-            <label class="switch"><input type="checkbox" id="confirmAi"><span></span><b>Confirmar las acciones que interprete la IA (recomendado)</b></label>
+            <label class="switch"><input type="checkbox" id="quickOrders"><span></span><b>Respuestas rápidas: las órdenes cortas usan reglas fijas, sin pensar</b></label>
+            <p class="muted">La IA decide los pasos con herramientas. Pregunta antes de borrar, sobrescribir, tocar carpetas protegidas o ejecutar un comando de PowerShell, salvo lo que desactives en Archivos.</p>
             <div class="buttons">
               <button data-call="reconnect_ollama">Reconectar Ollama</button>
               <button id="pull" class="primary">Descargar modelo…</button>
@@ -144,8 +175,33 @@
             </div>
             <p id="pullStatus"></p>
             <p class="muted">Ollama se instala aparte: https://ollama.com/download/windows<br>
-              También en PowerShell: <code>ollama pull qwen2.5:1.5b</code><br>
+              También en PowerShell: <code>ollama pull qwen2.5:7b</code><br>
               Los modelos «cloud» están bloqueados porque envían tus consultas fuera del equipo.</p>
+          </div>
+          <div class="tab" id="tab-memory">
+            <label>Cómo quieres que te hable<input id="style" maxlength="200" placeholder="Vacío: normal. Por ejemplo: como un pirata, muy breve…"></label>
+            <p class="muted">También puedes pedírmelo hablando: «háblame como un pirata» o «vuelve a hablar normal». Se guarda con «Guardar cambios».</p>
+            <h3>Lo que recuerdo</h3>
+            <div id="memories" class="rows"></div>
+            <form id="memoryForm" class="inline">
+              <input id="memoryText" maxlength="300" placeholder="Por ejemplo: mi carpeta de clase es Documentos/Instituto" required>
+              <button class="primary">Recordar</button>
+            </form>
+            <p class="muted">Se guarda en tu equipo. No guardes contraseñas.</p>
+          </div>
+          <div class="tab" id="tab-files">
+            <label>En carpetas protegidas de Windows (Windows, Archivos de programa, AppData…)
+              <select id="protectedMode">
+                <option value="preguntar">Preguntarme antes (recomendado)</option>
+                <option value="prohibir">Prohibido: no tocarlas</option>
+                <option value="sin_preguntar">Hacerlo sin preguntarme</option>
+              </select></label>
+            <p class="muted">Nova no puede saltarse la verificación de administrador de Windows: si Windows la exige, te lo dirá.
+              Las carpetas esenciales (Windows entero, tu Escritorio o tus Documentos como carpeta) no se borran ni se mueven nunca.</p>
+            <p class="muted">Fuera de esas carpetas, eliminar o sobrescribir siempre pide confirmación. Lo eliminado se guarda en
+              <code>datos/papelera</code>, dentro de Nova, y «deshaz» lo recupera.</p>
+            <label class="switch"><input type="checkbox" id="shellFree"><span></span><b>Ejecutar comandos de PowerShell sin preguntarme</b></label>
+            <p class="muted">Desactivado por defecto. Un comando puede borrar o cambiar cualquier cosa y no siempre se puede deshacer.</p>
           </div>
           <div class="tab" id="tab-apps">
             <label>Aplicación<select id="appChoice"></select></label>
@@ -181,10 +237,13 @@
             </div>
           </div>
           <div class="tab" id="tab-look">
+            <label>Idioma de los menús<select id="uiLanguage"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label>
+            <label class="switch"><input type="checkbox" id="autostart"><span></span><b>Iniciar con Windows, escondida junto al reloj</b></label>
+            <label class="switch"><input type="checkbox" id="background"><span></span><b>Al cerrar la ventana, seguir junto al reloj para los avisos</b></label>
             <label class="switch"><input type="checkbox" id="introSwitch"><span></span><b>Animación de inicio con líquidos</b></label>
             <label class="switch"><input type="checkbox" id="animSwitch"><span></span><b>Fondo y efectos animados</b></label>
             <p class="muted">Desactiva los efectos si tu equipo va justo o prefieres menos movimiento.</p>
-            <div class="buttons"><button id="replay">Ver la animación de inicio</button></div>
+            <div class="buttons"><button id="replay">Ver la animación de inicio</button><button id="replayTour">Ver el tutorial</button></div>
           </div>
         </div>
       </section>
@@ -200,7 +259,55 @@
         </header>
         <div id="history" class="scroll"></div>
       </section>
+
+      <!-- ACTUALIZACIONES -->
+      <section class="view" id="view-agenda">
+        <header><h1>Rutinas y <span class="electric">avisos</span></h1><p>También puedes pedírmelo hablando: «avísame en 20 minutos».</p></header>
+        <div class="split">
+          <div class="scroll">
+            <h2>Rutinas</h2>
+            <div id="routines"></div>
+            <form id="routineForm" class="card glass agenda-form">
+              <input id="routineName" placeholder="Nombre, p. ej. modo estudio" maxlength="60" required>
+              <textarea id="routineSteps" placeholder="Qué hago: abre VS Code, pon música en YouTube y baja el volumen a 20" maxlength="1000" required></textarea>
+              <label>Cada día a las (opcional)<input id="routineTime" type="time"></label>
+              <button class="primary">Guardar rutina</button>
+            </form>
+          </div>
+          <div class="scroll">
+            <h2>Recordatorios</h2>
+            <div id="reminders"></div>
+            <form id="reminderForm" class="card glass agenda-form">
+              <input id="reminderText" placeholder="Qué te recuerdo" maxlength="200" required>
+              <label>Cuándo<input id="reminderWhen" type="datetime-local" required></label>
+              <button class="primary">Añadir recordatorio</button>
+            </form>
+            <p class="muted">Solo avisan con Nova abierta. Si estaba cerrada, te lo digo al abrirla.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-updates">
+        <header><h1>Actualizaciones</h1><p>Novedades y parches de Nova, explicados uno a uno.</p></header>
+        <div id="updates" class="scroll"></div>
+      </section>
     </main>
+  </div>
+
+  <div id="workspace" hidden>
+    <header>
+      <button type="button" class="avatar big" id="wsAvatar" title="Volver al chat"><svg><use href="#logo"/></svg></button>
+      <div class="ws-head"><h2>Taller de <span class="electric">Nova</span></h2><p><b id="wsStatus">Lista</b> · <span id="wsModel"></span></p></div>
+      <button type="button" id="undo">↶ Deshacer</button>
+      <button type="button" id="wsClose" class="ghost">✕ Cerrar</button>
+    </header>
+    <p id="wsTask" class="muted">Pídeme algo y aquí verás cómo lo hago.</p>
+    <div class="ws-grid">
+      <section class="glass"><h3>Lo que voy haciendo</h3><div id="wsStage" class="scroll"></div></section>
+      <section class="glass"><h3>Lo que pienso</h3><div id="wsThought" class="scroll"></div></section>
+      <section class="glass"><h3>Terminal</h3><div id="wsConsole" class="scroll console"></div></section>
+    </div>
+    <form id="wsForm" class="glass"><input id="wsInput" autocomplete="off" maxlength="2000" placeholder="Pídeme algo más…"><button type="submit" class="send">➤</button></form>
   </div>
 
   <div id="modal" hidden>
@@ -208,6 +315,43 @@
       <h2 id="modalTitle"></h2>
       <pre id="modalText"></pre>
       <div class="buttons"><button id="modalNo" class="ghost">Cancelar</button><button id="modalYes" class="primary">Confirmar</button></div>
+    </div>
+  </div>
+  <div id="recording" class="overlay" hidden>
+    <div class="dialog glass">
+      <div class="rec-pulse"><i></i></div>
+      <h2>Grabando…</h2>
+      <p>Haz los pasos como siempre. Cuando termines, pulsa <kbd>Ctrl</kbd> + <kbd>Mayús</kbd> + <kbd>F9</kbd>
+        o vuelve aquí y pulsa el botón.</p>
+      <p class="muted">Se guarda todo lo que teclees: <b>no escribas contraseñas</b> mientras grabas.</p>
+      <div class="buttons"><button id="stopRecord" class="primary">■ Terminar grabación</button></div>
+    </div>
+  </div>
+  <div id="recorded" class="overlay" hidden>
+    <form id="recordedForm" class="dialog glass">
+      <h2>¡Grabado!</h2>
+      <label>Nombre de la macro<input id="recordedName" maxlength="60" autocomplete="off" required></label>
+      <p class="muted" id="recordedInfo"></p>
+      <ol id="recordedSteps"></ol>
+      <div class="buttons">
+        <button type="button" id="discardRecord" class="ghost">Descartar</button>
+        <button type="submit" class="primary">Guardar macro</button>
+      </div>
+    </form>
+  </div>
+  <div id="tour" hidden>
+    <canvas id="tourSky"></canvas>
+    <div id="tourSpot"></div>
+    <div id="tourCard" class="glass" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+      <small id="tourCount"></small>
+      <h2 id="tourTitle"></h2>
+      <p id="tourText"></p>
+      <div id="tourDots"></div>
+      <div class="buttons">
+        <button type="button" id="tourSkip" class="ghost">Saltar tutorial</button>
+        <button type="button" id="tourBack">Atrás</button>
+        <button type="button" id="tourNext" class="primary">Siguiente</button>
+      </div>
     </div>
   </div>
   <div id="toasts"></div>
@@ -219,8 +363,13 @@
     <button id="skip">Saltar ▸</button>
   </div>
 
+  <script src="textos.js"></script>
+  <script src="i18n.js"></script>
   <script src="demo.js"></script>
   <script src="intro.js"></script>
+  <script src="novedades.js"></script>
+  <script src="tour.js"></script>
+  <script src="workspace.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

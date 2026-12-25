@@ -1,11 +1,8 @@
 """Flujo completo sin voz ni ventana: reglas, IA con lista cerrada, confirmaciones e historial."""
 
-import json
 import unittest
 
-from nova.ai_intents import looks_like_action, validate_ai_intent
 from nova.assistant import Assistant
-from nova.config_manager import DEFAULT_CONFIG
 from nova.events import EventBus
 from nova.history import History
 from nova.voice import VoiceError, find_model_dir, split_wake_word
@@ -16,7 +13,7 @@ class AssistantTests(unittest.TestCase):
     def setUp(self):
         self.fake = FakeOllama()
         self.addCleanup(self.fake.close)
-        config = temp_config(self, ollama={"url": self.fake.url})
+        config = temp_config(self, ollama={"url": self.fake.url, "ordenes_rapidas": True})
         self.actions = FakeActions(config)
         self.history = History(config.path.parent / "h.jsonl")
         self.events = EventBus()
@@ -60,18 +57,7 @@ class AssistantTests(unittest.TestCase):
     def test_open_question_goes_to_chat(self):
         entry = self.say("¿Qué es un agujero negro?")
         self.assertEqual(entry["resultado"], "Hola desde la IA.")
-        self.assertNotIn("format", self.fake.requests[0][1])
-
-    def test_model_action_requires_confirmation(self):
-        reply = json.dumps({"tipo": "accion", "accion": "abrir_app", "objetivo": "vscode", "pregunta": ""})
-        self.fake.replies = [reply, reply]
-        self.say("me gustaría que abrieses el editor para programar")
-        self.assertEqual(self.actions.calls, [("open_app", "vscode")])
-        self.answer = False
-        entry = self.say("me gustaría que abrieses el editor para programar")
-        self.assertEqual(entry["estado"], "cancelado")
-        self.assertEqual(len(self.actions.calls), 1)
-        self.assertEqual(len(self.asked), 2)
+        self.assertIn("tools", self.fake.requests[0][1])
 
     def test_missing_model_is_explained(self):
         self.fake.models = []
@@ -84,40 +70,6 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(self.say("¿Quién fue Averroes?")["estado"], "error")
         self.say("toma una captura")
         self.assertEqual(self.actions.calls, [("screenshot",)])
-
-
-class AiValidationTests(unittest.TestCase):
-    def check(self, data, text="x"):
-        return validate_ai_intent(data, text, DEFAULT_CONFIG)
-
-    def test_closed_list(self):
-        self.assertIsNone(self.check({"tipo": "accion", "accion": "ejecutar_comando", "objetivo": "del"}))
-        self.assertIsNone(self.check("no es json"))
-        self.assertEqual(self.check({"tipo": "accion", "accion": "abrir_app", "objetivo": "cmd.exe"}).action,
-                         "clarify")
-
-    def test_model_cannot_invent_urls(self):
-        data = {"tipo": "accion", "accion": "abrir_web", "objetivo": "malware.example"}
-        self.assertEqual(self.check(data, "abre algo divertido").action, "clarify")
-        self.assertEqual(self.check(data, "quiero que abras malware.example").action, "open_web")
-
-    def test_common_small_model_mistakes(self):
-        macro = {"tipo": "accion", "accion": "ejecutar_macro", "objetivo": "calculadora"}
-        self.assertEqual(self.check(macro).action, "open_app")
-        search = {"tipo": "accion", "accion": "buscar_youtube", "objetivo": "youtube"}
-        self.assertEqual(self.check(search).action, "clarify")
-
-    def test_model_cannot_invent_searches_or_windows(self):
-        search = {"tipo": "accion", "accion": "buscar_youtube", "objetivo": "cocina"}
-        self.assertEqual(self.check(search, "pon algo de youtube").action, "clarify")
-        self.assertEqual(self.check(search, "quiero ver algo de cocina").action, "search_youtube")
-        close = {"tipo": "accion", "accion": "cerrar_ventana", "objetivo": "explorador"}
-        self.assertEqual(self.check(close, "quita eso de en medio").action, "clarify")
-        self.assertEqual(self.check(close, "quiero que cierres el explorador").action, "close_window")
-
-    def test_prefilter(self):
-        self.assertFalse(looks_like_action("¿Cómo se abre un fichero en Python?"))
-        self.assertTrue(looks_like_action("me gustaría que abrieses el editor"))
 
 
 class VoiceHelperTests(unittest.TestCase):

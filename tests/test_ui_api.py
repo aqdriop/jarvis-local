@@ -15,6 +15,9 @@ class Host:
     def __init__(self):
         self.raised = 0
 
+    def minimize(self):
+        pass
+
     def attention(self):
         self.raised += 1
 
@@ -93,6 +96,18 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(self.api.delete_macro("foto")["ok"])
         self.assertTrue(self.api.save_app("Mi App", {"nombre": "Mi App", "rutas": ["a.exe"]})["ok"])
         self.assertTrue(self.api.delete_app("mi_app")["ok"])
+
+    def test_recording_is_saved_with_a_unique_name(self):
+        self.api._recorded([{"accion": "captura"}], "atajo")
+        steps, reason = self.poll_until("recorded")
+        self.assertEqual((steps, reason), (["Tomar una captura"], "atajo"))
+        self.assertFalse(self.api.save_recording("  ")["ok"])
+        first = self.api.save_recording("Mi macro")
+        self.assertEqual(first["key"], "mi_macro")
+        self.assertTrue(first["config"]["macros"]["mi_macro"]["minimizar"])
+        self.assertFalse(self.api.save_recording("Mi macro")["ok"])  # ya no queda nada pendiente
+        self.api._recorded([{"accion": "captura"}], "boton")
+        self.assertEqual(self.api.save_recording("Mi macro")["key"], "mi_macro_2")
 
     def test_only_intended_methods_are_public(self):
         public = {name for name in vars(self.api) if not name.startswith("_")}

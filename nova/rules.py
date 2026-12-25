@@ -32,7 +32,7 @@ _PREFIXES = re.compile(
 )
 _SUFFIXES = re.compile(r"(?: (?:por favor|porfa|gracias|ahora|ahora mismo))+$")
 _COMMAND_VERBS = (r"abr|cierr|cerr|sub|baj|aument|silenci|bloque|captur|tom|haz|sac|ejecut|"
-                  r"lanz|inici|arranc|pon|busc")
+                  r"lanz|inici|arranc|pon|busc|crea|borr|elimin|muev|mov|copi|renombr|edit|escrib|anad|agreg|deshag|deshac")
 _OPEN = (r"(?:abre|abrir|abras|abreme|abrirme|lanza|lanzar|inicia|iniciar|ejecuta|ejecutar|arranca|"
          r"ve a|entra en|entra a|navega a|visita)")
 _CLOSE = r"(?:cierra|cerrar|cierres|cierrame|cerrarme)"
@@ -134,6 +134,9 @@ class RuleEngine:
             return Intent("time")
         if full(r"(?:que dia es(?: hoy)?|que fecha es(?: hoy)?|dime la fecha)"):
             return Intent("date")
+
+        if full(r"(?:deshaz|deshacer|deshazlo)(?: (?:eso|lo ultimo|el ultimo cambio))?"):
+            return Intent("undo")
 
         intent = self._volume(command)
         if intent:

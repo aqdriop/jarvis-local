@@ -11,6 +11,7 @@ from common import ROOT, check, finish, note
 from nova import win32
 from nova.actions import SystemActions
 from nova.config_manager import ConfigManager
+from nova.hotkey import Hotkey
 from nova.macro_engine import MacroError, MacroRunner
 from nova.voice import Speaker, VoiceError, list_microphones
 
@@ -138,6 +139,22 @@ def volume():
     return " | ".join(out)
 
 
+def global_hotkey():
+    import pyautogui
+
+    pressed = threading.Event()
+    hotkey = Hotkey("ctrl+alt+n", pressed.set)
+    try:
+        assert not hotkey.error, hotkey.error
+        busy = Hotkey("ctrl+alt+n", lambda: None)
+        assert "otro programa" in busy.error, busy.error
+        pyautogui.hotkey("ctrl", "alt", "n")
+        assert pressed.wait(5), "no llegó la pulsación"
+    finally:
+        hotkey.close()
+    return "se registra, avisa si está ocupado y responde a la pulsación"
+
+
 def tts():
     warnings, voices = [], []
     speaker = Speaker(config, warnings.append, voices.extend)
@@ -174,7 +191,8 @@ for name, function in (("macro escribir Unicode", macro_type), ("macro clic", ma
                        ("macro clic_imagen", macro_image), ("imagen ausente", image_missing),
                        ("FAILSAFE", failsafe), ("cerrar ventana", close_window),
                        ("macro Bloc de notas", notepad_macro), ("cerrar Bloc de notas", close_notepad),
-                       ("volumen", volume), ("TTS", tts), ("micrófonos", microphones)):
+                       ("volumen", volume), ("atajo global", global_hotkey),
+                       ("TTS", tts), ("micrófonos", microphones)):
     check(name, function)
 note(f"capturas: {[p.name for p in (work / 'capturas').glob('*.png')]}")
 finish("e2e-sistema")

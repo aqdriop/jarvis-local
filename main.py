@@ -39,8 +39,10 @@ def main() -> int:
     win32.set_dpi_awareness()
     if "--diagnostico" in sys.argv:
         return diagnose(sys.argv[sys.argv.index("--diagnostico") + 1:])
+    hidden = "--oculta" in sys.argv
     if not win32.claim_single_instance():
-        win32.message_box("Nova AI ya está abierta.")
+        if not hidden:
+            win32.ask_running_instance_to_show()  # puede estar escondida junto al reloj
         return 0
     try:
         from nova.ui.app import run
@@ -50,7 +52,7 @@ def main() -> int:
                           "python -m pip install -r requirements.txt")
         return 1
     try:
-        run()
+        run(hidden=hidden)
     except Exception as exc:
         logging.exception("Nova AI se ha cerrado por un error")
         win32.message_box(f"Nova AI se ha cerrado por un error:\n{exc}\n\nDetalles en datos\\nova.log\n\n"

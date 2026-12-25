@@ -13,13 +13,16 @@ import queue
 import shutil
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, ollama_client
+from .. import __version__, dictation, natural, ollama_client
+from ..agenda import AgendaError
 from ..assistant import Assistant
 from ..config_manager import PROJECT_DIR, ConfigError
 from ..events import EventBus
 from ..macro_engine import describe_step, is_critical_step, validate_macro
+from ..recorder import STOP_HOTKEY, Recorder
 from ..rules import Intent
 
 OLLAMA_LOOK = {
@@ -31,17 +34,20 @@ OLLAMA_LOOK = {
 VOICE_TEXT = {
     "inactivo": "Micrófono inactivo",
     "escuchando": "Te escucho…",
+    "dictando": "Dictando…",
     "esperando": "Di «{palabra}»",
     "procesando": "Procesando…",
     "error": "Error de micrófono",
 }
 # Claves que la página puede modificar en cada sección.
 EDITABLE = {
+    "archivos": {"permiso_protegidas", "powershell_sin_preguntar"},
     "voz": {"microfono", "ruta_modelo_vosk", "palabra_clave", "variantes_palabra_clave", "voz_tts",
-            "velocidad", "volumen", "escucha_continua", "respuesta_hablada"},
-    "ollama": {"modelo", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia"},
-    "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre"},
-    "interfaz": {"intro", "animaciones"},
+            "velocidad", "volumen", "escucha_continua", "respuesta_hablada", "idioma", "oido", "voz_natural", "atajo"},
+    "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia", "ordenes_rapidas",
+               "estilo"},
+    "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre", "iniciar_con_windows"},
+    "interfaz": {"intro", "animaciones", "tutorial_visto", "idioma", "segundo_plano"},
 }
 
 
@@ -59,6 +65,9 @@ class Api:
         self._next_id = 0
         self._started = False
         self._poll_lock = threading.Lock()
+        self._recorder = Recorder(self._recorded)
+        self._recording: list[dict] = []  # pasos grabados pendientes de guardar
+        assistant.hide_window = self._step_aside
 
     # --- Arranque y eventos --------------------------------------------------
     def init(self) -> dict:
@@ -68,7 +77,7 @@ class Api:
             self._assistant.start()
             self.refresh_devices()
         return {"version": __version__, "config": self._config.snapshot(),
-                "history": self._assistant.history.entries(200)}
+                "history": self._assistant.history.entries(200), "hidden": bool(getattr(self._host, "hidden", False))}
 
     def poll(self) -> list:
         """Espera (hasta 1 s) y devuelve los sucesos pendientes para pintarlos."""
@@ -107,6 +116,12 @@ class Api:
             self._confirms[self._next_id] = request
             self._host.attention()
             return {"name": name, "data": [self._next_id, request.title, request.message]}
+        if name == "macro_end":
+            macro = self._config.section("macros").get(data[0], {})
+            if macro.get("minimizar"):
+                self._host.attention()
+        if name in ("recorded", "reminder"):
+            self._host.attention()
         if name == "ollama":
             state, label = OLLAMA_LOOK.get(data[0], ("off", str(data[0])))
             return {"name": name, "data": [state, label, data[1]]}
@@ -125,10 +140,26 @@ class Api:
     def submit(self, text: str) -> None:
         self._assistant.submit(str(text)[:2000])
 
-    def listen(self) -> None:
+    def start_dictation(self) -> dict:
         self._assistant.hush()
+        if not self._assistant.listener:
+            return _fail("El micrófono no está disponible.")
+        self._assistant.listener.set_dictation(True)
+        return {"ok": True}
+
+    def stop_dictation(self) -> None:
+        """Deja de escuchar; «dictation_end» llega cuando ya no quedan palabras pendientes."""
         if self._assistant.listener:
-            self._assistant.listener.listen_once()
+            self._assistant.listener.set_dictation(False)
+        else:
+            self._events.emit("dictation_end")
+
+    def dictate(self, text: str, heard: str, selected: int | None = None) -> dict:
+        return dictation.apply(str(text), str(heard), None if selected is None else int(selected),
+                               self._config.section("voz")["idioma"])
+
+    def undo(self) -> None:
+        self._assistant.submit("deshaz", "interfaz")
 
     def cancel(self) -> None:
         self._assistant.cancel_all()
@@ -174,6 +205,53 @@ class Api:
             return []
         return [{"text": describe_step(step, config), "critical": is_critical_step(step)}
                 for step in macro["pasos"]]
+
+    # --- Grabación de macros ----------------------------------------------------
+    def _step_aside(self) -> None:
+        self._host.minimize()
+        time.sleep(0.6)
+
+    def start_recording(self) -> dict:
+        if self._assistant.macro_running:
+            return _fail("Hay una macro en marcha. Espera o cancélala antes de grabar.")
+        self._assistant.hush()
+        try:
+            self._recorder.start()
+        except OSError as exc:
+            return _fail(str(exc))
+        self._host.minimize()
+        return {"ok": True, "hotkey": STOP_HOTKEY}
+
+    def stop_recording(self) -> None:
+        self._recorder.stop()
+
+    def _recorded(self, steps: list[dict], reason: str) -> None:
+        self._recording = steps
+        config = self._config.snapshot()
+        self._events.emit("recorded", [describe_step(s, config) for s in steps], reason)
+
+    def save_recording(self, name: str) -> dict:
+        name = " ".join(str(name).split())[:60]
+        if not self._recording:
+            return _fail("No hay ninguna grabación que guardar.")
+        if not name:
+            return _fail("Ponle un nombre a la macro.")
+        data = self._config.snapshot()
+        base = "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_") or "grabada"
+        key, number = base, 1
+        while key in data["macros"]:
+            number += 1
+            key = f"{base}_{number}"
+        data["macros"][key] = {"nombre": name, "descripcion": f"Grabada el {time.strftime('%d/%m/%Y a las %H:%M')}.",
+                               "confirmar_inicio": True, "minimizar": True, "pasos": self._recording}
+        result = self._commit(data)
+        if result["ok"]:
+            self._recording = []
+            result["key"] = key
+        return result
+
+    def discard_recording(self) -> None:
+        self._recording = []
 
     def history(self) -> list:
         return self._assistant.history.entries(200)
@@ -277,6 +355,66 @@ class Api:
         """La página solo llama aquí después de que el usuario confirme."""
         if str(model).strip():
             self._assistant.pull_model(str(model).strip())
+
+    # --- Memoria ----------------------------------------------------------------
+    def memory(self) -> list:
+        return self._assistant.memory.facts()
+
+    def add_memory(self, fact: str) -> dict:
+        return self._memory_change(lambda memory: memory.add(str(fact)))
+
+    def delete_memory(self, fact: str) -> dict:
+        return self._memory_change(lambda memory: memory.remove(str(fact)))
+
+    def _memory_change(self, change) -> dict:
+        try:
+            change(self._assistant.memory)
+        except (ValueError, OSError) as exc:
+            return _fail(str(exc))
+        return {"ok": True}
+
+    # --- Agenda ---------------------------------------------------------------
+    def agenda(self) -> dict:
+        return self._assistant.agenda.snapshot()
+
+    def add_reminder(self, text: str, when: str) -> dict:
+        """``when`` llega del selector de fecha: AAAA-MM-DDTHH:MM."""
+        try:
+            moment = datetime.fromisoformat(str(when))
+            if moment <= datetime.now():
+                return _fail("Esa fecha ya ha pasado.")
+            self._assistant.agenda.add_reminder(str(text), moment)
+        except (ValueError, TypeError, OSError) as exc:
+            return _fail(str(exc) if isinstance(exc, AgendaError) else "Indica qué y cuándo.")
+        return {"ok": True}
+
+    def delete_reminder(self, number: int) -> dict:
+        return self._agenda_change(lambda agenda: agenda.remove_reminder(int(number)))
+
+    def save_routine(self, name: str, instructions: str, clock: str) -> dict:
+        return self._agenda_change(lambda agenda: agenda.save_routine(str(name), str(instructions), str(clock)))
+
+    def delete_routine(self, name: str) -> dict:
+        return self._agenda_change(lambda agenda: agenda.remove_routine(str(name)))
+
+    def run_routine(self, name: str) -> None:
+        self._assistant.run_routine(str(name))
+
+    def _agenda_change(self, change) -> dict:
+        try:
+            change(self._assistant.agenda)
+        except (AgendaError, OSError) as exc:
+            return _fail(str(exc))
+        return {"ok": True}
+
+    def natural_options(self) -> dict:
+        return {"languages": natural.LANGUAGES,
+                "voices": [[v, name, natural.has_voice(v)] for v, name in natural.VOICES.items()],
+                "ears": [[s, name, natural.has_ear(s)] for s, name in natural.EARS.items()]}
+
+    def download_natural(self, kind: str, name: str) -> None:
+        """La página solo llama aquí cuando el usuario pulsa «Descargar»."""
+        self._assistant.download_natural(str(kind), str(name))
 
     def cancel_pull(self) -> None:
         self._assistant.cancel_pull()

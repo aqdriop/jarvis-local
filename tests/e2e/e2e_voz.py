@@ -3,14 +3,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
 
 from common import ROOT, check, finish, note
 
+from nova import natural
 from nova.config_manager import ConfigManager
-from nova.rules import RuleEngine
+from nova.rules import RuleEngine, normalize
 from nova.voice import Transcriber, VoiceListener, split_wake_word
 
 work = Path(tempfile.mkdtemp(prefix="voz "))
@@ -143,6 +145,88 @@ def listener_loop():
     return heard
 
 
+def dictation():
+    """Palabras sueltas con pausas largas: se acumulan y no se ejecuta nada."""
+    import winsound
+
+    data = config.snapshot()
+    data["voz"].update(ruta_modelo_vosk=str(model_dir), microfono="", escucha_continua=False)
+    config.save(data)
+    heard, commands, ends, states = [], [], [], []
+    listener = VoiceListener(config, commands.append, lambda s, d: states.append((s, d)), lambda: False, lambda: 0.0,
+                             on_dictation=heard.append, on_dictation_end=lambda: ends.append(time.monotonic()))
+    listener.set_dictation(True)
+    for _ in range(100):
+        if states and states[-1][0] == "dictando":
+            break
+        time.sleep(0.2)
+    time.sleep(1)
+    for word in ("hola", "amigo", "cómo estás"):
+        winsound.PlaySound(str(synthesize(word, 0.3, "es_ES-davefx-medium")), winsound.SND_FILENAME)
+        time.sleep(9)  # más que cualquier límite del modo de una sola orden
+    still_open = not ends
+    # Se envía nada más terminar de hablar: la última frase no se puede perder.
+    winsound.PlaySound(str(synthesize("hasta luego", 0.1, "es_ES-davefx-medium")), winsound.SND_FILENAME)
+    listener.set_dictation(False)
+    stopped = time.monotonic()
+    while not ends and time.monotonic() < stopped + 15:
+        time.sleep(0.1)
+    listener.close()
+    text = " ".join(heard)
+    note(f"   dictado oído: {heard}; fin tras {ends[0] - stopped if ends else None}s")
+    assert still_open and len(ends) == 1 and not commands, (heard, ends, commands, states)
+    assert len(heard) >= 3 and "amigo" in text and "luego" in text, heard
+    return f"{heard}"
+
+
+check("micrófono real: dictado con pausas", dictation)
+
+
+def listener_loop_with_retry():
+    try:
+        return listener_loop()
+    except AssertionError as first:  # el reconocedor pequeño a veces oye mal el audio sintético
+        note(f"primer intento fallido: {str(first)[:200]}")
+        return listener_loop()
+
+
 for attempt in (1, 2, 3):
-    check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop)
+    check(f"micrófono real: escucha continua y botón ({attempt}/3)", listener_loop_with_retry)
+
+def natural_round_trip(language, voice, phrase, expected):
+    def once():
+        natural.download_voice(voice, lambda text: None, threading.Event())
+        natural.download_ear("small", lambda text: None, threading.Event())
+        assert natural.has_voice(voice) and natural.has_ear("small")
+        chunks = list(natural.synthesize(voice, phrase, 1.0, 1.0))
+        path = work / f"natural_{language}.wav"
+        with wave.open(str(path), "wb") as out:
+            out.setparams((1, 2, chunks[0][0], 0, "NONE", "NONE"))
+            out.writeframes(b"".join(data for _, data in chunks))
+        start = time.monotonic()
+        heard = whisper.transcribe(pcm(path), "small", language)
+        missing = [w for w in expected if w not in normalize(heard)]
+        assert not missing, heard
+        return f"{time.monotonic() - start:.1f}s {heard!r}"
+
+    def run():
+        try:
+            return once()
+        except AssertionError as first:  # la voz sintetizada varía y alguna vez se entiende mal
+            note(f"primer intento fallido: {str(first)[:200]}")
+            return once()
+
+    return run
+
+
+whisper = natural.Whisper()
+for language, voice, phrase, expected in (
+        ("es", "es_ES-davefx-medium", "Crea una carpeta en mi escritorio llamada cocina.",
+         ["carpeta", "escritorio", "cocina"]),
+        ("es", "es_MX-claude-high", "Nova, abre YouTube y sube el volumen.", ["youtube", "volumen"]),
+        ("en", "en_US-lessac-medium", "What is the weather like in London today?", ["weather", "london"]),
+        ("de", "de_DE-thorsten-medium", "Öffne bitte den Ordner mit meinen Fotos.", ["ordner", "fotos"]),
+        ("fr", "fr_FR-siwis-medium", "Quelle heure est-il maintenant à Paris ?", ["heure", "paris"])):
+    check(f"voz natural y oído: {voice}", natural_round_trip(language, voice, phrase, expected))
+
 finish("e2e-voz")

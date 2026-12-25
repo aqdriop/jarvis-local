@@ -1,14 +1,24 @@
 {
+  "archivos": {
+    "permiso_protegidas": "preguntar",
+    "powershell_sin_preguntar": false
+  },
   "interfaz": {
     "intro": true,
-    "animaciones": true
+    "animaciones": true,
+    "tutorial_visto": false,
+    "idioma": "es",
+    "segundo_plano": false
   },
   "ollama": {
     "url": "http://localhost:11434",
-    "modelo": "qwen2.5:1.5b",
+    "modelo": "qwen2.5:7b",
+    "modelo_vision": "qwen2.5vl:3b",
     "ruta": "",
     "tiempo_inicio_s": 30,
-    "confirmar_acciones_ia": true
+    "confirmar_acciones_ia": true,
+    "ordenes_rapidas": false,
+    "estilo": ""
   },
   "voz": {
     "microfono": "",
@@ -25,12 +35,17 @@
     "respuesta_hablada": true,
     "voz_tts": "",
     "velocidad": 180,
-    "volumen": 0.9
+    "volumen": 0.9,
+    "idioma": "es",
+    "oido": "small",
+    "atajo": "ctrl+alt+n",
+    "voz_natural": "es_ES-davefx-medium"
   },
   "sistema": {
     "carpeta_capturas": "%USERPROFILE%\\Pictures\\Nova AI",
     "paso_volumen": 10,
-    "confirmar_cierre": true
+    "confirmar_cierre": true,
+    "iniciar_con_windows": false
   },
   "aplicaciones": {
     "vscode": {

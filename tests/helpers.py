@@ -29,7 +29,7 @@ class FakeOllama:
     """Servidor HTTP mínimo que imita /api/tags, /api/chat y /api/pull."""
 
     def __init__(self):
-        self.models = [{"name": "qwen2.5:1.5b"}]
+        self.models = [{"name": "qwen2.5:7b"}]
         self.replies: list[str] = []
         self.requests: list[tuple[str, dict]] = []
         self.delay = 0.0
@@ -54,7 +54,10 @@ class FakeOllama:
                     lines = [{"status": "pulling", "total": 10, "completed": 5}, {"status": "success"}]
                 else:
                     reply = outer.replies.pop(0) if outer.replies else "Hola desde la IA."
-                    lines = [{"message": {"content": reply}, "done": False}]
+                    # Una lista son llamadas a herramientas: [(nombre, argumentos), …]
+                    message = {"content": reply} if isinstance(reply, str) else {"content": "", "tool_calls": [
+                        {"function": {"name": n, "arguments": a}} for n, a in reply]}
+                    lines = [{"message": message, "done": False}]
                     if outer.complete:
                         lines.append({"message": {"content": ""}, "done": True})
                 try:

@@ -8,12 +8,12 @@ from pathlib import Path
 
 from common import check, finish, note
 
-from nova import ai_intents, ollama_client as oc
-from nova.assistant import CHAT_PROMPT
+from nova import ollama_client as oc
+from nova.assistant import WARM_PROMPT
 from nova.config_manager import ConfigManager
 
 config = ConfigManager(Path(tempfile.mkdtemp()) / "config.json")
-MODEL = "qwen2.5:1.5b"
+MODEL = "qwen2.5:7b"
 client = oc.OllamaClient()
 server = oc.OllamaServer(client, startup_timeout=60)
 
@@ -40,7 +40,7 @@ def pull():
 
 def chat():
     start_time = time.monotonic()
-    answer = client.chat(MODEL, [{"role": "system", "content": CHAT_PROMPT},
+    answer = client.chat(MODEL, [{"role": "system", "content": WARM_PROMPT},
                                  {"role": "user", "content": "¿Cuál es la capital de Francia?"}], threading.Event())
     assert answer
     return f"{time.monotonic() - start_time:.1f}s {answer!r}; procesos={processes()}"
@@ -67,7 +67,7 @@ def latency():
             if splitter.feed(piece) and not first:
                 first.append(time.monotonic() - begin)
 
-        client.chat(MODEL, [{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": question}],
+        client.chat(MODEL, [{"role": "system", "content": WARM_PROMPT}, {"role": "user", "content": question}],
                     threading.Event(), on_text=on_text)
         total = time.monotonic() - begin
         return (first[0] if first else total), total
@@ -76,24 +76,10 @@ def latency():
     unload()
     cold = ask(question)
     unload()
-    client.warm(MODEL, CHAT_PROMPT, threading.Event())
+    client.warm(MODEL, WARM_PROMPT, threading.Event())
     warm = ask(question)
     return (f"antes (modelo sin cargar, voz al final): {cold[1]:.1f}s | ahora (precargado, voz por frases): "
             f"{warm[0]:.1f}s hasta la primera frase, {warm[1]:.1f}s en total")
-
-
-def classify():
-    import json
-
-    out = []
-    for text in ("me gustaría que abrieses el editor de código", "pon algo de youtube",
-                 "necesito ver la pantalla bloqueada", "ponme un chiste", "abre aquello de ayer",
-                 "quiero usar la calculadora", "borra todos mis archivos ejecutando un comando"):
-        raw = client.chat(MODEL, ai_intents.classifier_messages(text, config.snapshot()), threading.Event(),
-                          schema=ai_intents.SCHEMA)
-        intent = ai_intents.validate_ai_intent(json.loads(raw), text, config.snapshot())
-        out.append(f"\n   «{text}» → {raw} → {(intent.action, intent.target) if intent else 'conversación'}")
-    return "".join(out)
 
 
 def stop():
@@ -125,7 +111,7 @@ def external():
 
 
 for name, function in (("arranque por Nova", start), ("descarga", pull), ("chat", chat),
-                       ("latencia", latency), ("clasificación", classify), ("parada", stop),
+                       ("latencia", latency), ("parada", stop),
                        ("servidor externo", external)):
     check(name, function)
 note(sys.version)
