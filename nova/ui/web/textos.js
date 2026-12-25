@@ -390,10 +390,20 @@ window.NOVA_TEXTS = {
 "Nur für sehr schwache Rechner. Als Agent oft fehlerhaft.",
 "Seulement pour les petites machines. Échoue souvent comme agent."
 ],
+"Más ligero. Acierta a medias en tareas de varios pasos.": [
+"Lighter. Hit and miss on multi-step tasks.",
+"Leichter. Bei mehrstufigen Aufgaben nicht immer richtig.",
+"Plus léger. Résultats inégaux sur les tâches en plusieurs étapes."
+],
 "El de serie. Acierta a medias en tareas de varios pasos.": [
 "The default. Hit and miss on multi-step tasks.",
 "Standard. Bei mehrstufigen Aufgaben nicht immer richtig.",
 "Par défaut. Résultats inégaux sur les tâches en plusieurs étapes."
+],
+"El de serie. El que mejor actúa como agente. Ideal con gráfica de 8 GB.": [
+"The default. The best at acting as an agent. Ideal with an 8 GB graphics card.",
+"Standard. Der beste Agent unter den lokalen Modellen. Ideal mit 8-GB-Grafikkarte.",
+"Par défaut. Le meilleur en tant qu’agent. Idéal avec une carte graphique de 8 Go."
 ],
 "El que mejor actúa como agente. Ideal con gráfica de 8 GB.": [
 "The best agent. Ideal with an 8 GB graphics card.",

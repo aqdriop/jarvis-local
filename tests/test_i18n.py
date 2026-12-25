@@ -9,7 +9,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1] / "nova" / "ui" / "web"
 # Marcas, símbolos, teclas y nombres que se escriben igual en todos los idiomas.
 SAME = {"Nova AI", "NOVA", "Nova", "AI", "Enter", "Ctrl", "F9", "ctrl+alt+n", "datos/papelera", "English",
-        "Español", "Deutsch", "Français", "ollama pull qwen2.5:3b"}
+        "Español", "Deutsch", "Français", "ollama pull qwen2.5:7b"}
 
 
 class _Visible(HTMLParser):

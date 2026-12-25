@@ -140,12 +140,13 @@ class OllamaClient:
             abandoned.set()
 
     def chat(self, model: str, messages: list[dict], cancel: threading.Event,
-             on_text: Callable[[str], None] | None = None, schema: dict | None = None) -> str:
+             on_text: Callable[[str], None] | None = None, schema: dict | None = None,
+             options: dict | None = None) -> str:
         if is_cloud_model(model):
             raise OllamaError("Los modelos en la nube están desactivados para proteger tu privacidad.")
         payload: dict = {"model": model, "messages": messages, "stream": True, "keep_alive": KEEP_ALIVE,
                          "options": {"temperature": 0 if schema else 0.6, "num_ctx": NUM_CTX,
-                                     "num_predict": 120 if schema else 320}}
+                                     "num_predict": 120 if schema else 320, **(options or {})}}
         if schema:
             payload["format"] = schema
         parts: list[str] = []

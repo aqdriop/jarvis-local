@@ -80,7 +80,7 @@ class ClientTests(unittest.TestCase):
 
     def test_cloud_models_are_hidden_and_refused(self):
         self.fake.models += [{"name": "gpt-oss:120b-cloud"}, {"name": "x:latest", "remote_host": "https://o.com"}]
-        self.assertEqual(self.client.list_models(), ["qwen2.5:3b"])
+        self.assertEqual(self.client.list_models(), ["qwen2.5:7b"])
         with self.assertRaises(oc.OllamaError):
             self.client.chat("qwen3:cloud", [], threading.Event())
         self.assertEqual(self.fake.requests, [])
@@ -90,22 +90,22 @@ class ClientTests(unittest.TestCase):
             oc.OllamaClient("http://ollama.example.com")
 
     def test_chat_and_pull(self):
-        self.assertEqual(self.client.chat("qwen2.5:3b", [], threading.Event()), "Hola desde la IA.")
+        self.assertEqual(self.client.chat("qwen2.5:7b", [], threading.Event()), "Hola desde la IA.")
         progress = []
-        self.client.pull("qwen2.5:3b", threading.Event(), progress.append)
+        self.client.pull("qwen2.5:7b", threading.Event(), progress.append)
         self.assertEqual(progress, ["pulling 50%", "success"])
 
     def test_truncated_answer_is_an_error(self):
         self.fake.complete = False
         with self.assertRaisesRegex(oc.OllamaError, "incompleta"):
-            self.client.chat("qwen2.5:3b", [], threading.Event())
+            self.client.chat("qwen2.5:7b", [], threading.Event())
 
     def test_cancel(self):
         self.fake.delay = 2
         cancel = threading.Event()
         threading.Timer(0.3, cancel.set).start()
         with self.assertRaises(oc.Cancelled):
-            self.client.chat("qwen2.5:3b", [], cancel)
+            self.client.chat("qwen2.5:7b", [], cancel)
 
 
 if __name__ == "__main__":

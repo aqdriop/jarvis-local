@@ -104,6 +104,11 @@ def list_microphones() -> list[tuple[int, str]]:
             info = audio.get_device_info_by_host_api_device_index(host["index"], position)
             if info.get("maxInputChannels", 0) > 0:
                 devices.append((info["index"], info["name"]))
+        if not devices:  # algunos equipos ponen el micrófono en otra API: se mira en todas
+            for index in range(audio.get_device_count()):
+                info = audio.get_device_info_by_index(index)
+                if info.get("maxInputChannels", 0) > 0:
+                    devices.append((index, info["name"]))
         return devices
     finally:
         audio.terminate()

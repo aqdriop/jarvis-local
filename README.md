@@ -6,7 +6,7 @@ Asistente de escritorio en español para Windows 11, con reconocimiento de voz, 
 - Chat por texto y voz, **dictado** con correcciones y escucha continua opcional con la palabra «Nova».
 - Tutorial guiado en el primer arranque y apartado **Actualizaciones**.
 - La IA decide los pasos con herramientas. Abrir, buscar, volumen, capturas y macros funcionan también sin IA, con reglas fijas.
-- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:3b` por defecto).
+- Preguntas abiertas con un modelo local de Ollama (`qwen2.5:7b` por defecto).
 - Macros declarativas, accesos rápidos, configuración editable e historial.
 
 ## Índice
@@ -96,7 +96,7 @@ winget install -e --id Ollama.Ollama
 O usa el instalador de <https://ollama.com/download/windows>. Abre una ventana nueva de PowerShell y descarga el modelo (alrededor de 1 GB):
 
 ```powershell
-ollama pull qwen2.5:3b
+ollama pull qwen2.5:7b
 ```
 
 También puedes hacerlo desde **Configuración → IA local → Descargar modelo…**, que pide confirmación.
@@ -461,7 +461,7 @@ Las pruebas de `tests\e2e\` mueven el ratón, cambian el volumen, cierran ventan
 | Síntoma | Qué hacer |
 |---|---|
 | «No se encontró Ollama» | Instálalo o indica `ollama.exe` en **Configuración → IA local** |
-| «Falta el modelo» | `ollama pull qwen2.5:3b` |
+| «Falta el modelo» | `ollama pull qwen2.5:7b` |
 | Error del modelo de voz | Repite el paso 3 o revisa la carpeta configurada |
 | No oye nada | Elige el micrófono y revisa los permisos de Windows |
 | Falla `pip install` | Comprueba `.\.venv\Scripts\python.exe --version`: debe ser 3.11 de 64 bits |

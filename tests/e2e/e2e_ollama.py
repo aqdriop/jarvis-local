@@ -13,7 +13,7 @@ from nova.assistant import WARM_PROMPT
 from nova.config_manager import ConfigManager
 
 config = ConfigManager(Path(tempfile.mkdtemp()) / "config.json")
-MODEL = "qwen2.5:3b"
+MODEL = "qwen2.5:7b"
 client = oc.OllamaClient()
 server = oc.OllamaServer(client, startup_timeout=60)
 
