@@ -8,7 +8,7 @@
     "animaciones": true,
     "tutorial_visto": false,
     "idioma": "es",
-    "segundo_plano": false
+    "segundo_plano": false, "avisar_versiones": false
   },
   "ollama": {
     "url": "http://localhost:11434",

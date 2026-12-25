@@ -47,7 +47,7 @@ EDITABLE = {
     "ollama": {"modelo", "modelo_vision", "ruta", "url", "tiempo_inicio_s", "confirmar_acciones_ia", "ordenes_rapidas",
                "estilo"},
     "sistema": {"carpeta_capturas", "paso_volumen", "confirmar_cierre", "iniciar_con_windows"},
-    "interfaz": {"intro", "animaciones", "tutorial_visto", "idioma", "segundo_plano"},
+    "interfaz": {"intro", "animaciones", "tutorial_visto", "idioma", "segundo_plano", "avisar_versiones"},
 }
 
 
@@ -76,6 +76,8 @@ class Api:
             self._started = True
             self._assistant.start()
             self.refresh_devices()
+            if self._config.section("interfaz").get("avisar_versiones"):
+                self.check_updates()
         return {"version": __version__, "config": self._config.snapshot(),
                 "history": self._assistant.history.entries(200), "hidden": bool(getattr(self._host, "hidden", False))}
 
@@ -418,6 +420,27 @@ class Api:
 
     def cancel_pull(self) -> None:
         self._assistant.cancel_pull()
+
+    def check_updates(self) -> None:
+        """Mira en segundo plano si hay una versión publicada más nueva. Si no hay internet, calla."""
+        def task() -> None:
+            from .. import updates
+
+            try:
+                found = updates.nueva_version(__version__, updates.publicadas())
+            except (OSError, ValueError):
+                return
+            if found:
+                kind = "beta" if found["beta"] else "versión"
+                self._assistant.log(f"Hay una {kind} nueva: {found['version']}. Descárgala en {found['url']}", "aviso")
+
+        threading.Thread(target=task, daemon=True, name="nova-versiones").start()
+
+    def hardware(self) -> dict:
+        from .. import hardware
+
+        ram = hardware.ram_gb()
+        return {"ram_gb": ram, "recomendado": hardware.recomendado(ram)}
 
     def reconnect_ollama(self) -> None:
         self._assistant.connect_ollama()

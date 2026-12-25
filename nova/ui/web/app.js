@@ -82,7 +82,7 @@
     scrollChat();
   }
   function addMessage(role, text) {
-    const body = el('span', { textContent: text });
+    const body = el('span', { textContent: role === 'nova' ? t(text) : text });
     const bubble = el('div', { className: 'msg ' + role }, body, el('time', { textContent: stamp() }));
     if (role === 'nova') bubble.prepend(avatar());
     terminalBlock = null;
@@ -110,7 +110,7 @@
     scrollChat();
   }
   function addLog(level, text) {
-    $('log').prepend(el('li', { className: level, textContent: `${stamp()} · ${text}` }));
+    $('log').prepend(el('li', { className: level, textContent: `${stamp()} · ${t(text)}` }));
     while ($('log').children.length > 80) $('log').lastChild.remove();
   }
 
@@ -209,6 +209,21 @@
   }
 
   // ---- Actualizaciones ---------------------------------------------------------
+  // Modelos instalados y el recomendado para la memoria de este equipo.
+  let modelState = { models: [], selected: '' }, recommendation = '';
+  function renderModelInfo() {
+    const { models, selected } = modelState;
+    const has = models.some((m) => m === selected || m === `${selected}:latest`);
+    $('modelInfo').textContent = [t('Modelos instalados: {0}.', models.join(', ') || t('ninguno')), recommendation,
+      has ? '' : t('Falta «{0}»: usa «Descargar modelo…».', selected)].filter(Boolean).join(' ');
+  }
+  async function loadHardware() {
+    try {
+      const hardware = await api.hardware();
+      recommendation = t('Tu equipo tiene {0} GB de memoria; el recomendado es {1}.', hardware.ram_gb, hardware.recomendado);
+      renderModelInfo();
+    } catch { /* sin memoria conocida no se recomienda nada */ }
+  }
   function renderUpdates(entries) {
     $('updates').replaceChildren(...(entries.length ? entries.map((entry) => el('article', { className: 'update glass ' + (entry.tipo === 'parche' ? 'patch' : 'feature') },
       el('small', {}, el('b', { textContent: t(entry.tipo === 'parche' ? 'Parche' : 'Actualización') }), ` · ${entry.fecha}`),
@@ -329,6 +344,7 @@
     $('uiLanguage').value = interfaz.idioma;
     $('autostart').checked = sistema.iniciar_con_windows;
     $('background').checked = interfaz.segundo_plano;
+    $('checkUpdates').checked = !!interfaz.avisar_versiones;
     renderMemory();
     showSliders();
     fillNatural();
@@ -447,7 +463,7 @@
         modelo: $('model').value.trim(), modelo_vision: $('visionModel').value.trim(), ruta: $('ollamaPath').value.trim(), url: $('ollamaUrl').value.trim(),
         tiempo_inicio_s: Number($('ollamaTimeout').value), ordenes_rapidas: $('quickOrders').checked, estilo: $('style').value.trim(),
       },
-      interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked, idioma: $('uiLanguage').value, segundo_plano: $('background').checked },
+      interfaz: { intro: $('introSwitch').checked, animaciones: $('animSwitch').checked, idioma: $('uiLanguage').value, segundo_plano: $('background').checked, avisar_versiones: $('checkUpdates').checked },
       webs, accesos_rapidos: shortcuts,
     }), 'Configuración guardada.');
   }
@@ -505,9 +521,8 @@
     },
     models: (models, selected) => {
       $('models').replaceChildren(...models.map((m) => el('option', { value: m })));
-      const has = models.some((m) => m === selected || m === `${selected}:latest`);
-      $('modelInfo').textContent = t('Modelos instalados: {0}.', models.join(', ') || t('ninguno')) +
-        (has ? '' : ` ${t('Falta «{0}»: usa «Descargar modelo…».', selected)}`);
+      modelState = { models, selected };
+      renderModelInfo();
     },
     pull: (text) => { $('pullStatus').textContent = text; },
     download: (text) => {
@@ -775,6 +790,7 @@
     api = bridge;
     bind();
     const state = await api.init();
+    loadHardware();
     history = state.history;
     window.NovaI18n.set(state.config.interfaz.idioma);
     window.NovaI18n.onChange(() => { localize(); applyConfig(config); fillSettings(); });

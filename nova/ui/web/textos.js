@@ -1679,5 +1679,235 @@ window.NOVA_TEXTS = {
 "Say it, type it or record it. I'll handle it.",
 "Sag es, schreib es oder nimm es auf. Ich kümmere mich.",
 "Dis, écris ou enregistre. Je m'en occupe."
+],
+"Cancelado.": [
+"Cancelled.",
+"Abgebrochen.",
+"Annulé."
+],
+"Comando detenido.": [
+"Command stopped.",
+"Befehl gestoppt.",
+"Commande arrêtée."
+],
+"Descarga cancelada": [
+"Download cancelled",
+"Download abgebrochen",
+"Téléchargement annulé"
+],
+"Descargado.": [
+"Downloaded.",
+"Heruntergeladen.",
+"Téléchargé."
+],
+"El micrófono no está disponible.": [
+"The microphone is not available.",
+"Das Mikrofon ist nicht verfügbar.",
+"Le micro n'est pas disponible."
+],
+"Error en la descarga": [
+"Download error",
+"Fehler beim Download",
+"Erreur de téléchargement"
+],
+"Esa aplicación no existe.": [
+"That application doesn't exist.",
+"Diese App gibt es nicht.",
+"Cette application n'existe pas."
+],
+"Esa fecha ya ha pasado.": [
+"That date has already passed.",
+"Dieses Datum liegt schon in der Vergangenheit.",
+"Cette date est déjà passée."
+],
+"Esa macro no existe.": [
+"That macro doesn't exist.",
+"Dieses Makro gibt es nicht.",
+"Cette macro n'existe pas."
+],
+"Eso es un archivo, no una carpeta. Créalo con escribir_archivo y su contenido.": [
+"That's a file, not a folder. Create it with escribir_archivo and its content.",
+"Das ist eine Datei, kein Ordner. Erstelle sie mit escribir_archivo und ihrem Inhalt.",
+"C'est un fichier, pas un dossier. Crée-le avec escribir_archivo et son contenu."
+],
+"Falta PyAudio (pip install -r requirements.txt).": [
+"PyAudio is missing (pip install -r requirements.txt).",
+"PyAudio fehlt (pip install -r requirements.txt).",
+"PyAudio manque (pip install -r requirements.txt)."
+],
+"Falta SpeechRecognition (pip install -r requirements.txt).": [
+"SpeechRecognition is missing (pip install -r requirements.txt).",
+"SpeechRecognition fehlt (pip install -r requirements.txt).",
+"SpeechRecognition manque (pip install -r requirements.txt)."
+],
+"Falta el comando.": [
+"The command is missing.",
+"Der Befehl fehlt.",
+"Il manque la commande."
+],
+"Falta la librería vosk (pip install -r requirements.txt).": [
+"The vosk library is missing (pip install -r requirements.txt).",
+"Die Bibliothek vosk fehlt (pip install -r requirements.txt).",
+"La bibliothèque vosk manque (pip install -r requirements.txt)."
+],
+"Falta la primera esquina.": [
+"The first corner is missing.",
+"Die erste Ecke fehlt.",
+"Il manque le premier coin."
+],
+"Falta qué abrir.": [
+"Nothing to open was given.",
+"Es fehlt, was geöffnet werden soll.",
+"Il manque ce qu'il faut ouvrir."
+],
+"Hay una macro en marcha. Espera o cancélala antes de grabar.": [
+"A macro is running. Wait or cancel it before recording.",
+"Ein Makro läuft. Warte oder brich es ab, bevor du aufnimmst.",
+"Une macro est en cours. Attends ou annule-la avant d'enregistrer."
+],
+"IA lista para responder.": [
+"AI ready to answer.",
+"KI bereit zu antworten.",
+"IA prête à répondre."
+],
+"Indica identificador y nombre.": [
+"Enter an identifier and a name.",
+"Gib eine Kennung und einen Namen an.",
+"Indique un identifiant et un nom."
+],
+"Indica un identificador para la macro.": [
+"Enter an identifier for the macro.",
+"Gib eine Kennung für das Makro an.",
+"Indique un identifiant pour la macro."
+],
+"Modelo descargado.": [
+"Model downloaded.",
+"Modell heruntergeladen.",
+"Modèle téléchargé."
+],
+"No encuentro PowerShell.": [
+"I can't find PowerShell.",
+"Ich finde PowerShell nicht.",
+"Je ne trouve pas PowerShell."
+],
+"No encuentro ninguna ventana abierta que coincida.": [
+"I can't find an open window that matches.",
+"Ich finde kein passendes geöffnetes Fenster.",
+"Je ne trouve aucune fenêtre ouverte correspondante."
+],
+"No hay ninguna grabación que guardar.": [
+"There is no recording to save.",
+"Es gibt keine Aufnahme zum Speichern.",
+"Il n'y a aucun enregistrement à sauvegarder."
+],
+"No hay ningún navegador disponible.": [
+"No browser is available.",
+"Kein Browser verfügbar.",
+"Aucun navigateur disponible."
+],
+"No hay ningún micrófono disponible. Conéctalo y revisa los permisos en Configuración de Windows → Privacidad → Micrófono.": [
+"No microphone is available. Connect one and check the permissions in Windows Settings → Privacy → Microphone.",
+"Kein Mikrofon verfügbar. Schließe eins an und prüfe die Berechtigungen unter Windows-Einstellungen → Datenschutz → Mikrofon.",
+"Aucun micro disponible. Branche-en un et vérifie les autorisations dans Paramètres Windows → Confidentialité → Microphone."
+],
+"No se ha detectado ningún micrófono.": [
+"No microphone detected.",
+"Kein Mikrofon erkannt.",
+"Aucun micro détecté."
+],
+"No se pudo abrir el micrófono.": [
+"The microphone could not be opened.",
+"Das Mikrofon konnte nicht geöffnet werden.",
+"Impossible d'ouvrir le micro."
+],
+"No sé qué hacer con el volumen.": [
+"I don't know what to do with the volume.",
+"Ich weiß nicht, was ich mit der Lautstärke tun soll.",
+"Je ne sais pas quoi faire avec le volume."
+],
+"Opción no permitida.": [
+"Option not allowed.",
+"Option nicht erlaubt.",
+"Option non autorisée."
+],
+"Para escuchar en otro idioma descarga el oído mejorado en Configuración → Voz.": [
+"To listen in another language, download the improved ear in Settings → Voice.",
+"Um in einer anderen Sprache zu hören, lade das verbesserte Gehör unter Einstellungen → Stimme herunter.",
+"Pour écouter dans une autre langue, télécharge l'oreille améliorée dans Paramètres → Voix."
+],
+"Ponle un nombre a la macro.": [
+"Give the macro a name.",
+"Gib dem Makro einen Namen.",
+"Donne un nom à la macro."
+],
+"Respuesta cancelada.": [
+"Reply cancelled.",
+"Antwort abgebrochen.",
+"Réponse annulée."
+],
+"Solo puedo abrir direcciones http o https.": [
+"I can only open http or https addresses.",
+"Ich kann nur http- oder https-Adressen öffnen.",
+"Je ne peux ouvrir que les adresses http ou https."
+],
+"Zona demasiado pequeña; repite.": [
+"Area too small; try again.",
+"Bereich zu klein; wiederhole es.",
+"Zone trop petite ; recommence."
+],
+"Ollama ha tardado demasiado en responder.": [
+"Ollama took too long to respond.",
+"Ollama hat zu lange für die Antwort gebraucht.",
+"Ollama a mis trop de temps à répondre."
+],
+"No se puede conectar con Ollama.": [
+"Cannot connect to Ollama.",
+"Keine Verbindung zu Ollama möglich.",
+"Impossible de se connecter à Ollama."
+],
+"Respuesta no válida de Ollama.": [
+"Invalid response from Ollama.",
+"Ungültige Antwort von Ollama.",
+"Réponse invalide d'Ollama."
+],
+"La respuesta de Ollama quedó incompleta.": [
+"Ollama's response was incomplete.",
+"Die Antwort von Ollama ist unvollständig.",
+"La réponse d'Ollama est incomplète."
+],
+"La descarga del modelo no terminó correctamente.": [
+"The model download did not finish correctly.",
+"Der Modell-Download wurde nicht korrekt abgeschlossen.",
+"Le téléchargement du modèle ne s'est pas terminé correctement."
+],
+"La URL de Ollama debe apuntar a este equipo.": [
+"The Ollama URL must point to this computer.",
+"Die Ollama-URL muss auf diesen Computer zeigen.",
+"L'URL d'Ollama doit pointer vers cet ordinateur."
+],
+"Los modelos en la nube están desactivados para proteger tu privacidad.": [
+"Cloud models are disabled to protect your privacy.",
+"Cloud-Modelle sind zum Schutz deiner Privatsphäre deaktiviert.",
+"Les modèles cloud sont désactivés pour protéger ta vie privée."
+],
+"Los modelos en la nube no están permitidos.": [
+"Cloud models are not allowed.",
+"Cloud-Modelle sind nicht erlaubt.",
+"Les modèles cloud ne sont pas autorisés."
+],
+"Los comandos libres están desactivados mientras las carpetas protegidas estén prohibidas (Configuración → Archivos).": [
+"Free commands are disabled while protected folders are forbidden (Settings → Files).",
+"Freie Befehle sind deaktiviert, solange geschützte Ordner verboten sind (Einstellungen → Dateien).",
+"Les commandes libres sont désactivées tant que les dossiers protégés sont interdits (Paramètres → Fichiers)."
+],
+"Tu equipo tiene {0} GB de memoria; el recomendado es {1}.": [
+"Your computer has {0} GB of memory; the recommended model is {1}.",
+"Dein Computer hat {0} GB Arbeitsspeicher; empfohlen ist {1}.",
+"Ton ordinateur a {0} Go de mémoire ; le modèle recommandé est {1}."
+],
+"Avisarme cuando haya una versión nueva (consulta GitHub; no envía nada tuyo)": [
+"Tell me when a new version is out (checks GitHub; sends nothing about you)",
+"Mich benachrichtigen, wenn eine neue Version da ist (prüft GitHub; sendet nichts über dich)",
+"Me prévenir quand une nouvelle version sort (consulte GitHub ; n'envoie rien sur toi)"
 ]
 };
