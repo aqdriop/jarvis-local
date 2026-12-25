@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova AI · asistente local para Windows 11</title>
+<meta name="description" content="Nova AI: asistente de escritorio en español para Windows 11. Voz, dictado y IA que se ejecuta en tu propio equipo, sin servicios de pago.">
+<style>
+  :root { --bg:#070912; --card:rgba(255,255,255,.05); --line:rgba(255,255,255,.12); --txt:#eef1ff; --muted:#9aa3c7;
+          --a:#7c5cff; --b:#22d3ee; --c:#ff5c8a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); overflow-x:hidden; }
+  canvas#stars { position:fixed; inset:0; z-index:0; pointer-events:none; }
+  main, header, footer { position:relative; z-index:1; }
+  .wrap { width:min(1080px, 92vw); margin:0 auto; }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:20px 0; }
+  .logo { font-weight:800; letter-spacing:.2em; font-size:18px; }
+  .logo b { background:linear-gradient(90deg,var(--a),var(--b)); -webkit-background-clip:text; color:transparent; }
+  nav a { color:var(--muted); text-decoration:none; margin-left:22px; font-size:15px; }
+  nav a:hover { color:var(--txt); }
+  .hero { display:grid; grid-template-columns: 1.1fr .9fr; gap:40px; align-items:center; padding:60px 0 40px; }
+  h1 { font-size: clamp(38px, 6vw, 68px); line-height:1.02; margin:0 0 18px; }
+  h1 span { background:linear-gradient(90deg,var(--a),var(--b),var(--c)); -webkit-background-clip:text; color:transparent; background-size:200% auto; animation: shine 6s linear infinite; }
+  @keyframes shine { to { background-position:200% center; } }
+  .lead { color:var(--muted); font-size:19px; line-height:1.55; max-width:560px; }
+  .badge { display:inline-block; padding:5px 12px; border:1px solid var(--line); border-radius:99px; font-size:13px; color:var(--b); margin-bottom:18px; }
+  .cta { display:flex; gap:12px; flex-wrap:wrap; margin-top:28px; }
+  .btn { padding:14px 22px; border-radius:12px; text-decoration:none; font-weight:700; color:#fff; background:linear-gradient(90deg,var(--a),var(--b)); box-shadow:0 10px 30px rgba(124,92,255,.35); transition:transform .2s; }
+  .btn:hover { transform:translateY(-2px); }
+  .btn.ghost { background:none; border:1px solid var(--line); box-shadow:none; color:var(--txt); }
+  .small { color:var(--muted); font-size:13px; margin-top:12px; }
+  /* chat interactivo */
+  .chat { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:18px; backdrop-filter: blur(10px); box-shadow:0 30px 80px rgba(0,0,0,.45); min-height:370px; }
+  .chat .top { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px; margin-bottom:12px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#34d399; box-shadow:0 0 12px #34d399; }
+  .msg { max-width:86%; padding:11px 14px; border-radius:14px; margin:8px 0; font-size:15px; line-height:1.45; opacity:0; transform:translateY(8px); transition:all .35s; }
+  .msg.show { opacity:1; transform:none; }
+  .me { margin-left:auto; background:linear-gradient(90deg,var(--a),#5b6cff); }
+  .nova { background:rgba(34,211,238,.08); border:1px solid rgba(34,211,238,.25); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .chips button { font:inherit; font-size:13px; color:var(--txt); background:var(--card); border:1px solid var(--line); border-radius:99px; padding:7px 12px; cursor:pointer; }
+  .chips button:hover { border-color:var(--b); }
+  section { padding:50px 0; }
+  h2 { font-size:32px; margin:0 0 10px; }
+  .sub { color:var(--muted); margin:0 0 26px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  .tabs button { font:inherit; color:var(--muted); background:none; border:1px solid var(--line); border-radius:99px; padding:9px 16px; cursor:pointer; }
+  .tabs button.on { color:#fff; border-color:var(--a); background:rgba(124,92,255,.18); }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:26px; min-height:150px; }
+  .panel h3 { margin:0 0 8px; font-size:22px; }
+  .panel p { color:var(--muted); line-height:1.6; margin:0; }
+  .grid { display:grid; grid-template-columns: repeat(3,1fr); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px; transition: transform .25s, border-color .25s; }
+  .card:hover { transform:translateY(-4px); border-color:rgba(124,92,255,.5); }
+  .card .i { font-size:26px; }
+  .card h3 { margin:10px 0 6px; font-size:18px; }
+  .card p { margin:0; color:var(--muted); font-size:14.5px; line-height:1.55; }
+  .steps { counter-reset:s; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .steps div { counter-increment:s; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px; }
+  .steps div::before { content:counter(s); display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; background:linear-gradient(90deg,var(--a),var(--b)); font-weight:800; margin-bottom:10px; }
+  .steps p { margin:0; color:var(--muted); font-size:14.5px; line-height:1.55; }
+  .warn { margin-top:18px; color:var(--muted); font-size:14px; border-left:3px solid var(--c); padding:6px 14px; }
+  .beta { text-align:center; padding:60px 26px; border-radius:26px; background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(34,211,238,.12)); border:1px solid var(--line); }
+  .beta p { color:var(--muted); max-width:620px; margin:12px auto 0; line-height:1.6; }
+  footer { color:var(--muted); font-size:14px; padding:40px 0 60px; text-align:center; }
+  footer a { color:var(--muted); }
+  .reveal { opacity:0; transform:translateY(22px); transition: opacity .7s, transform .7s; }
+  .reveal.in { opacity:1; transform:none; }
+  @media (max-width: 860px) {
+    .hero { grid-template-columns:1fr; }
+    .grid, .steps { grid-template-columns:1fr; }
+    nav a:not(.btn) { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } .reveal { opacity:1; transform:none; } }
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<header class="wrap">
+  <nav>
+    <div class="logo"><b>N</b>OVA AI</div>
+    <div>
+      <a href="#funciones">Funciones</a>
+      <a href="#como">Cómo empezar</a>
+      <a href="https://github.com/aqdriop/jarvis-local">Código</a>
+      <a class="btn" href="#beta" style="margin-left:22px;padding:9px 16px">Descargar beta</a>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <div>
+      <span class="badge">Beta · Windows 11 · 100 % en tu equipo</span>
+      <h1>Tu asistente de escritorio, <span>en español</span> y sin nube.</h1>
+      <p class="lead">Háblale o escríbele. Abre apps, pone el volumen, hace capturas, ordena carpetas, recuerda cosas y responde preguntas con una IA local que no envía nada fuera de tu PC.</p>
+      <div class="cta">
+        <a class="btn" href="#beta">Descargar la beta</a>
+        <a class="btn ghost" href="#funciones">Ver qué hace</a>
+      </div>
+      <p class="small">Sin cuenta, sin suscripción y sin claves de API. Gratis.</p>
+    </div>
+
+    <div class="chat" id="demo" aria-live="polite">
+      <div class="top"><span class="dot"></span> Nova · demostración con respuestas de ejemplo</div>
+      <div id="log"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="funciones" class="reveal">
+    <h2>Qué puede hacer</h2>
+    <p class="sub">Elige un tema para ver un ejemplo.</p>
+    <div class="tabs" id="tabs">
+      <button class="on" data-k="voz">🎙️ Voz y dictado</button>
+      <button data-k="archivos">📁 Archivos</button>
+      <button data-k="sistema">🖥️ Sistema</button>
+      <button data-k="memoria">🧠 Memoria</button>
+      <button data-k="macros">⚡ Macros</button>
+    </div>
+    <div class="panel" id="panel"></div>
+  </section>
+
+  <section class="reveal">
+    <h2>Pensado para privacidad</h2>
+    <p class="sub">Lo que hace y lo que no hace.</p>
+    <div class="grid">
+      <div class="card"><div class="i">🔒</div><h3>Local de verdad</h3><p>La IA corre con Ollama en tu equipo. Los modelos «cloud» están bloqueados.</p></div>
+      <div class="card"><div class="i">✋</div><h3>Te pregunta antes</h3><p>Pide confirmación para borrar, sobrescribir, tocar carpetas protegidas o ejecutar PowerShell.</p></div>
+      <div class="card"><div class="i">📜</div><h3>Historial visible</h3><p>Cada acción queda en el historial y en la actividad. Puedes revisarla o borrarla cuando quieras.</p></div>
+    </div>
+  </section>
+
+  <section id="como" class="reveal">
+    <h2>Cómo empezar</h2>
+    <p class="sub">Tres pasos, unos diez minutos la primera vez.</p>
+    <div class="steps">
+      <div><h3>Descarga e instala</h3><p>Baja el instalador de la beta. No necesita permisos de administrador.</p></div>
+      <div><h3>Instala Ollama</h3><p>Desde <a href="https://ollama.com/download/windows" style="color:var(--b)">ollama.com</a>. Luego, en Nova, descarga el modelo en Configuración → IA local.</p></div>
+      <div><h3>Pruébalo</h3><p>Escribe «ayuda» o pulsa el micrófono. El tutorial te enseña lo básico.</p></div>
+    </div>
+    <p class="warn">Es una beta: hay cosas por pulirse y el instalador no está firmado, así que Windows puede avisarte al abrirlo. Léelo todo en <a href="https://github.com/aqdriop/jarvis-local#qué-está-comprobado-y-qué-no" style="color:var(--b)">qué está comprobado y qué no</a>.</p>
+  </section>
+
+  <section id="beta" class="reveal">
+    <div class="beta">
+      <h2>Descarga la beta</h2>
+      <p>Instalador para Windows 11 de 64 bits. Incluye el programa y el modelo de voz en español. Ollama se instala aparte.</p>
+      <div class="cta" style="justify-content:center">
+        <a class="btn" href="https://github.com/aqdriop/jarvis-local/releases">Ir a las descargas</a>
+        <a class="btn ghost" href="https://github.com/aqdriop/jarvis-local">Ver el código</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Nova AI · código abierto · <a href="https://github.com/aqdriop/jarvis-local">github.com/aqdriop/jarvis-local</a></div>
+</footer>
+
+<script>
+(() => {
+  // Estrellas de fondo.
+  const canvas = document.getElementById('stars'), ctx = canvas.getContext('2d');
+  let stars = [];
+  const resize = () => {
+    canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+    stars = Array.from({ length: Math.round(innerWidth / 9) }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + .3, s: Math.random() * .4 + .05 }));
+  };
+  resize(); addEventListener('resize', resize);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const draw = (t) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const s of stars) {
+      const y = (s.y + (still ? 0 : t * 0.00002 * s.s)) % 1;
+      const a = .35 + .35 * Math.sin(t * 0.001 * s.s * 4 + s.x * 10);
+      ctx.fillStyle = `rgba(160,180,255,${a})`;
+      ctx.beginPath(); ctx.arc(s.x * canvas.width, y * canvas.height, s.r * devicePixelRatio, 0, 7); ctx.fill();
+    }
+    if (!still) requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+
+  // Chat de demostración: cada ejemplo se escribe solo y Nova responde.
+  const examples = {
+    'qué hora es': 'Son las 18:26.',
+    'sube el volumen': 'Volumen al 60 %.',
+    'toma una captura': 'Captura guardada en Imágenes\\Nova AI.',
+    'crea una carpeta cocina en el escritorio': 'Hecho: carpeta «cocina» creada en el escritorio.',
+    'recuerda que mi hermana cumple el 3 de mayo': 'Anotado. Lo recordaré.',
+    'ordena mis descargas por tipo': 'Miro tus descargas y te digo qué moveré antes de hacerlo.',
+  };
+  const log = document.getElementById('log'), chips = document.getElementById('chips');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const bubble = (text, who) => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + who; div.textContent = text;
+    log.appendChild(div); requestAnimationFrame(() => div.classList.add('show'));
+    while (log.children.length > 6) log.firstChild.remove();
+  };
+  let busy = false;
+  async function ask(text) {
+    if (busy) return; busy = true;
+    bubble(text, 'me'); await wait(500);
+    bubble(examples[text], 'nova'); busy = false;
+  }
+  Object.keys(examples).forEach((text) => {
+    const b = document.createElement('button'); b.textContent = text; b.onclick = () => ask(text); chips.appendChild(b);
+  });
+  (async () => { await wait(400); bubble('Hola, soy Nova. Escribe «ayuda» o toca una orden.', 'nova'); await wait(900); ask('qué hora es'); })();
+
+  // Pestañas de funciones.
+  const panels = {
+    voz: ['Háblale o dicta', 'Pulsa el micrófono o di «Nova» con la escucha continua activada. El dictado corrige las pausas y las palabras mal oídas, y las respuestas pueden leerse en voz alta en español.'],
+    archivos: ['Ordena sin miedo', 'Busca, mueve, renombra y ordena archivos. Antes de borrar, sobrescribir o tocar carpetas protegidas, Nova te pregunta.'],
+    sistema: ['Tu equipo, por voz', 'Abre aplicaciones y webs, controla el volumen, bloquea la pantalla, toma capturas y ejecuta órdenes de PowerShell con tu permiso.'],
+    memoria: ['Recuerda lo que le pides', 'Guarda datos y recordatorios, y puedes pedirle que los olvide. También recuerda cómo quieres que te hable.'],
+    macros: ['Automatiza lo repetitivo', 'Graba una secuencia de clics y teclas, dale un nombre y ejecútala cuando quieras. Las macros se editan a mano en un archivo.'],
+  };
+  const tabs = document.querySelectorAll('#tabs button'), panel = document.getElementById('panel');
+  const show = (k) => {
+    tabs.forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+    panel.innerHTML = ''; const h = document.createElement('h3'), p = document.createElement('p');
+    h.textContent = panels[k][0]; p.textContent = panels[k][1]; panel.append(h, p);
+  };
+  tabs.forEach((b) => b.onclick = () => show(b.dataset.k)); show('voz');
+
+  // Aparición al bajar.
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add('in'); }), { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+})();
+</script>
+</body>
+</html>

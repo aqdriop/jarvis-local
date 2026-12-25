@@ -1,5 +1,7 @@
 # Nova AI
 
+> **Beta pública.** Página de presentación: <https://aqdriop.github.io/jarvis-local/> · Descargas: [releases](https://github.com/aqdriop/jarvis-local/releases) · Léelo todo en [qué está comprobado y qué no](#qué-está-comprobado-y-qué-no).
+
 Asistente de escritorio en español para Windows 11, con reconocimiento de voz, síntesis de voz e IA en el propio equipo. Sin servicios de pago ni claves de API.
 
 - Interfaz animada con una intro: agua, café, lava y arena llenan una «N» de cristal y se funden en el espacio.
