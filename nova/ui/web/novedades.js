@@ -1,4 +1,27 @@
 /* Notas que se ven en «Actualizaciones», la más reciente primero.
  * Formato: { tipo: 'actualizacion' | 'parche', fecha: 'DD/MM/AAAA', titulo: '…', detalles: ['…'] }
- * NO añadir nada hasta que el usuario lo pida (ver AGENTS.md). */
-window.NOVEDADES = [];
+ * Se añaden al preparar cada versión (ver AGENTS.md). */
+window.NOVEDADES = [
+  {
+    tipo: 'actualizacion', fecha: '25/12/2026', titulo: 'Versión 1.1.0: memoria, idiomas y arranque junto al reloj',
+    detalles: [
+      'Memoria: dile «recuerda que…» y lo guardo. También puedes pedirme que lo olvide. Lo que guardo aparece en la pestaña Memoria.',
+      'Forma de hablar: pídeme que te hable de otra manera (por ejemplo, «háblame como un pirata») y lo mantengo en las siguientes respuestas.',
+      'Idioma de los menús: español, inglés, alemán o francés, en Configuración → Apariencia. Los avisos que genera el motor siguen en español por ahora.',
+      'Icono junto al reloj: Nova puede arrancar con Windows escondida junto al reloj y avisarte desde allí. Viene desactivado; se activa en Apariencia.',
+      'Modelo de serie: qwen2.5:7b, que actúa mucho mejor como agente. Necesita más memoria; si tu equipo va justo, elige el modelo ligero en IA local.',
+      'Visión: si el modelo de visión se atasca repitiendo palabras, Nova lo vuelve a intentar con un ajuste para evitarlo.',
+      'Micrófono: Nova busca el micrófono en todas las fuentes de audio de Windows, no solo en una.'
+    ]
+  },
+  {
+    tipo: 'parche', fecha: '25/12/2026', titulo: 'Arreglos del agente y de las rutas',
+    detalles: [
+      'Si Nova dice que ha hecho algo sin hacerlo, ahora insiste y completa la acción antes de contestar.',
+      'Una tarea de varios pasos ya no se queda a medias con una frase como «a continuación…».',
+      'Las rutas que empiezan por /Escritorio, /Documentos, /Descargas… se resuelven en tus carpetas de usuario.',
+      'Decir «recuerda que…» ya no crea carpetas por error.',
+      'Los errores de imagen y de Ollama explican qué falta y dónde arreglarlo.'
+    ]
+  }
+];

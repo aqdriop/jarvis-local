@@ -5,7 +5,7 @@
 [Setup]
 AppId={{7C0B1B9E-5B1E-4F3A-9E2B-6A1D4C2F8E31}
 AppName=Nova AI
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\Nova AI
 DefaultGroupName=Nova AI
 DisableProgramGroupPage=yes
