@@ -3,6 +3,16 @@
  * Se añaden al preparar cada versión (ver AGENTS.md). */
 window.NOVEDADES = [
   {
+    tipo: 'actualizacion', fecha: '23/12/2026', titulo: 'Chats, historial y diagnóstico',
+    detalles: [
+      'Nuevos chats: el botón «Nuevo chat» de la cabecera empieza una conversación limpia. Cada chat recuerda su propio contexto y el selector te deja volver a cualquiera.',
+      'Historial con búsqueda: busca por texto, filtra por chat o muestra solo los errores. Cada entrada indica si la resolvió una orden directa, la IA, una macro o la agenda.',
+      'Actividad clara: cada acción muestra su resultado y el botón «Repetir» vuelve a lanzar una respuesta de IA u orden directa.',
+      'Diagnóstico en un clic: en Configuración → Diagnóstico compruebo Ollama, los modelos y el resto del sistema. Interfaz, micrófono y voz se prueban con sus propios botones.',
+      'Desinstalación limpia: al desinstalar te pregunto si quieres borrar tus datos. Por defecto se conservan; si confirmas, se borran chats, memoria, historial, imágenes y configuración.'
+    ]
+  },
+  {
     tipo: 'actualizacion', fecha: '25/12/2026', titulo: 'Versión 1.1.0: memoria, idiomas y arranque junto al reloj',
     detalles: [
       'Memoria: dile «recuerda que…» y lo guardo. También puedes pedirme que lo olvide. Lo que guardo aparece en la pestaña Memoria.',
