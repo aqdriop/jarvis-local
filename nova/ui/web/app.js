@@ -15,7 +15,7 @@
 
   let api = null, config = null, history = [], streamBubble = null, typing = null, terminalBlock = null;
   let dictating = false, sending = false, selectedWord = null, dictationQueue = Promise.resolve();
-  let microphones = [], voices = [], historyFilter = 'all';
+  let microphones = [], voices = [], historyFilter = 'all', chats = [], currentChat = 'principal', historySeq = 0;
   const confirms = [];
   const SUGGESTIONS = ['ayuda', 'qué hora es', 'abre YouTube', 'toma una captura', 'sube el volumen', 'ejecuta la macro nota de prueba'];
   const STATUS = { ok: 'var(--green)', error: 'var(--red)', cancelado: 'var(--amber)', 'aclaración': 'var(--cyan)' };
@@ -306,16 +306,62 @@
 
   // ---- Historial ---------------------------------------------------------------
   function renderHistory() {
-    const list = history.filter((e) => historyFilter === 'all' || e.estado === 'error');
-    $('history').replaceChildren(...(list.length ? list.map((e, i) => {
-      const node = el('div', { className: 'entry glass' },
-        el('small', {}, `${e.fecha} · ${t(e.origen)} · `, el('b', { textContent: t(e.estado) })),
-        el('div', { className: 'cmd', textContent: e.comando }),
-        el('div', { className: 'muted', textContent: e.resultado }));
-      node.style.setProperty('--c', STATUS[e.estado] || 'var(--muted)');
-      node.style.animationDelay = `${Math.min(i, 12) * 45}ms`;
-      return node;
-    }) : [el('p', { className: 'muted', textContent: t('No hay entradas.') })]));
+    loadHistory();
+  }
+  async function loadHistory() {
+    const seq = ++historySeq;
+    const list = await api.search_history($('historySearch').value, historyFilter === 'error', $('historyChat').value);
+    if (seq !== historySeq) return; // llegó una búsqueda más reciente
+    $('history').replaceChildren(...(list.length ? list.map((e, i) => historyNode(e, i)) : [el('p', { className: 'muted', textContent: t('No hay entradas.') })]));
+  }
+  function historyNode(e, i) {
+    const chat = chats.find((c) => c.id === e.chat);
+    const via = e.via ? ` · ${t(e.via)}` : '';
+    const node = el('div', { className: 'entry glass' },
+      el('small', {}, `${e.fecha} · ${t(e.origen)}${via}${chat ? ` · ${t(chat.titulo)}` : ''} · `, el('b', { textContent: t(e.estado) })),
+      el('div', { className: 'cmd', textContent: e.comando }),
+      el('div', { className: 'muted', textContent: e.resultado }));
+    if ((e.origen === 'texto' || e.origen === 'voz') && (e.via === 'IA' || e.via === 'orden directa')) {
+      node.append(el('button', { className: 'repeat', textContent: t('Repetir'), onclick: () => { show('home'); api.submit(e.comando); } }));
+    }
+    node.style.setProperty('--c', STATUS[e.estado] || 'var(--muted)');
+    node.style.animationDelay = `${Math.min(i, 12) * 45}ms`;
+    return node;
+  }
+
+  // ---- Chats -------------------------------------------------------------------
+  function renderChatSelect() {
+    const options = chats.map((c) => el('option', { value: c.id, textContent: t(c.titulo) }));
+    $('chatSelect').replaceChildren(...options);
+    $('chatSelect').value = currentChat;
+    const all = el('option', { value: '', textContent: t('Todos los chats') });
+    const keep = $('historyChat').value;
+    $('historyChat').replaceChildren(all, ...chats.map((c) => el('option', { value: c.id, textContent: t(c.titulo) })));
+    $('historyChat').value = keep;
+  }
+  // Pinta el chat tal como estaba: lo que escribiste y lo que contestó Nova.
+  function applyChat(result) {
+    chats = result.chats;
+    currentChat = result.chat;
+    renderChatSelect();
+    $('chat').replaceChildren();
+    terminalBlock = null;
+    streamBubble = null;
+    typing = null;
+    if (result.chat_entries.length) {
+      for (const e of result.chat_entries) { addMessage('usuario', e.comando); addMessage('nova', e.resultado); }
+    } else {
+      addMessage('nova', t('Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.'));
+    }
+    scrollChat();
+  }
+
+  // ---- Comprobación de la instalación -------------------------------------------
+  function renderDiagnostic(results, skipped) {
+    $('runDiag').disabled = false;
+    $('diagList').replaceChildren(...results.map(([name, ok, text]) => el('li', { className: ok ? '' : 'error' },
+      el('b', { textContent: `${ok ? '✓' : '✗'} ${t(name)}: ` }), el('span', { textContent: text }))));
+    $('diagNote').textContent = t('No se comprueban aquí: {0}. Pruébalos con sus botones.', skipped.map((n) => t(n)).join(', '));
   }
 
   // ---- Configuración ----------------------------------------------------------
@@ -500,11 +546,14 @@
     dictated: (text) => dictated(text),
     dictation_end: () => dictationEnded(),
     log: (level, text) => addLog(level, text),
+    diagnostic: (results, skipped) => renderDiagnostic(results, skipped),
     action: (command, result, status, entry) => {
       $('lastAction').textContent = `${command.slice(0, 100)} → ${result}`;
       $('lastAction').style.color = STATUS[status] || '';
-      addLog(status === 'error' ? 'error' : 'info', `${command.slice(0, 60)}: ${t(status)}`);
-      if (entry) { history.unshift(entry); history.length = Math.min(history.length, 200); renderHistory(); }
+      // Actividad: qué se pidió, cómo se resolvió (orden directa, IA, macro…) y qué pasó.
+      const how = entry?.via ? `[${t(entry.via)}] ` : '';
+      addLog(status === 'error' ? 'error' : 'info', `${how}${command.slice(0, 60)} → ${t(result).slice(0, 160)}`);
+      if (entry && $('view-history').classList.contains('active')) renderHistory();
     },
     voice: (state, label, detail) => {
       $('micChip').dataset.state = state;
@@ -742,6 +791,23 @@
       if (model && await ask('Descargar modelo de visión', `Se descargará «${model}» con Ollama (varios GB). ¿Continuar?`, 'Descargar')) api.pull_model(model);
     };
     $('pull').onclick = () => downloadModel($('model').value.trim());
+    $('newChat').onclick = async () => {
+      const result = await api.new_chat();
+      if (result.ok) applyChat(result); else toast(result.error, true);
+    };
+    $('chatSelect').onchange = async (e) => {
+      const result = await api.open_chat(e.target.value);
+      if (result.ok) applyChat(result);
+      else { toast(result.error, true); chats = result.chats; currentChat = result.chat; renderChatSelect(); }
+    };
+    $('historySearch').oninput = renderHistory;
+    $('historyChat').onchange = renderHistory;
+    $('runDiag').onclick = () => {
+      $('runDiag').disabled = true;
+      $('diagNote').textContent = '';
+      $('diagList').replaceChildren(el('li', { textContent: t('Comprobando…') }));
+      api.run_diagnostics();
+    };
     $('appChoice').onchange = (e) => loadApp(e.target.value);
     $('saveApp').onclick = async () => {
       const key = $('appKey').value.trim().toLowerCase().replace(/ /g, '_');
@@ -792,6 +858,8 @@
     const state = await api.init();
     loadHardware();
     history = state.history;
+    chats = state.chats;
+    currentChat = state.chat;
     window.NovaI18n.set(state.config.interfaz.idioma);
     window.NovaI18n.onChange(() => { localize(); applyConfig(config); fillSettings(); });
     applyConfig(state.config);
@@ -801,7 +869,7 @@
     renderHistory();
     stars();
     pump(); // los sucesos se reciben también durante la intro
-    addMessage('nova', t('Hola, soy Nova. Escribe «ayuda» para ver lo que puedo hacer.'));
+    applyChat(state);
     // Solo manda el interruptor de Nova: muchos Windows tienen las animaciones del sistema apagadas.
     // Escondida junto al reloj no se ve ni la intro ni el tutorial (y no avanzarían).
     if (config.interfaz.intro && !state.hidden) {

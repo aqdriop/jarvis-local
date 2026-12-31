@@ -107,7 +107,26 @@ def _pantalla(_config) -> str:
     return f"captura {screen.width}x{screen.height}; búsqueda de imágenes con OpenCV correcta"
 
 
+def _ollama(config) -> str:
+    from .ollama_client import OllamaClient
+
+    ollama = config.section("ollama")
+    client = OllamaClient(ollama["url"])
+    if not client.is_alive():
+        raise RuntimeError(f"Ollama no responde en {ollama['url']}. Ábrelo o revisa la ruta en Configuración → IA local.")
+    installed = client.list_models()
+    if not client.has_model(ollama["modelo"], installed):
+        raise RuntimeError(f"falta el modelo «{ollama['modelo']}» (Configuración → IA local → Descargar modelo)")
+    vision = ollama.get("modelo_vision", "")
+    note = "" if not vision or client.has_model(vision, installed) else f"; falta la visión «{vision}» (opcional)"
+    return f"Ollama activo y modelo «{ollama['modelo']}» instalado{note}"
+
+
+# Lo que la app no repite mientras corre: la ventana ya está abierta y el micrófono y la voz son suyos.
+EN_USO = ("Interfaz", "Micrófono", "Voz de salida")
+
 CHECKS = (
+    ("Ollama y modelos", _ollama),
     ("Interfaz", _interfaz),
     ("Modelo de voz", _modelo_voz),
     ("Micrófono", _microfono),
@@ -116,6 +135,19 @@ CHECKS = (
     ("Volumen", _volumen),
     ("Pantalla", _pantalla),
 )
+
+
+def run_checks(config, skip: tuple[str, ...] = ()) -> list[tuple[str, bool, str]]:
+    """Ejecuta las comprobaciones que no están en ``skip``; devuelve (nombre, correcto, detalle)."""
+    results = []
+    for name, check in CHECKS:
+        if name in skip:
+            continue
+        try:
+            results.append((name, True, str(check(config))))
+        except Exception as exc:
+            results.append((name, False, str(exc)))
+    return results
 
 
 def run(report: Path | None = None) -> tuple[bool, str]:

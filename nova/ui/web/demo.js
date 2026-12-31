@@ -58,10 +58,16 @@ window.NovaDemo = (() => {
     rutinas: [{ nombre: 'modo estudio', instrucciones: 'Abre VS Code, pon música en YouTube y baja el volumen a 20.', hora: '17:00' }],
     recordatorios: [{ id: 1, texto: 'Sacar la pizza', cuando: new Date(Date.now() + 1200000).toISOString(), repetir: '' }],
   };
+  // Entradas de ejemplo para ver el historial en la vista previa (no es lo que hizo nadie).
+  const SAMPLE_HISTORY = [
+    { fecha: '2026-12-25 12:00:00', origen: 'texto', via: 'orden directa', comando: 'qué hora es', resultado: 'Son las 12:00.', estado: 'ok', chat: 'principal' },
+    { fecha: '2026-12-25 12:02:00', origen: 'voz', via: 'IA', comando: '¿Qué es un agujero negro?', resultado: 'Una región del espacio donde la gravedad es tan fuerte que nada escapa.', estado: 'ok', chat: 'principal' },
+    { fecha: '2026-12-25 12:05:00', origen: 'texto', via: 'IA', comando: 'abre el juego de la vista previa', resultado: 'No pude abrirlo.', estado: 'error', chat: 'principal' },
+  ];
   const api = {
     init: async () => {
       later(900, () => { emit('ollama', 'on', 'IA iniciada por Nova', ''); emit('log', 'info', 'Modo demostración'); emit('voices', [['es', 'Microsoft Helena - Spanish']]); });
-      return { version: 'demo', config: structuredClone(config), history };
+      return { version: 'demo', config: structuredClone(config), history, chats: [{ id: 'principal', titulo: 'Chat principal' }], chat: 'principal', chat_entries: [] };
     },
     poll: () => new Promise((done) => setTimeout(() => done(events.splice(0)), 60)),
     submit: async (text) => { if (/carpeta|script/i.test(text)) simulateAgent(text); else answer(text); },
@@ -111,6 +117,14 @@ window.NovaDemo = (() => {
       ears: [['small', 'Bueno (≈0,5 GB)', false], ['medium', 'Muy bueno y más lento (≈1,5 GB)', false]],
     }),
     clear_history: async () => [], browse: async () => '',
+    search_history: async (text = '', onlyErrors = false, chat = '') => {
+      const needle = String(text).toLowerCase();
+      return SAMPLE_HISTORY.filter((e) => (!onlyErrors || e.estado === 'error') && (!chat || e.chat === chat)
+        && (!needle || `${e.comando} ${e.resultado}`.toLowerCase().includes(needle)));
+    },
+    new_chat: async () => ({ ok: true, chats: [{ id: 'principal', titulo: 'Chat principal' }], chat: 'principal', chat_entries: [] }),
+    open_chat: async () => ({ ok: true, chats: [{ id: 'principal', titulo: 'Chat principal' }], chat: 'principal', chat_entries: [] }),
+    run_diagnostics: async () => { later(400, () => emit('diagnostic', [['Ollama y modelos', true, 'Vista previa: no hay Ollama real'], ['Volumen', true, 'vista previa']], ['Interfaz', 'Micrófono', 'Voz de salida'])); },
   };
   for (const name of ['save_app', 'delete_app', 'save_macro', 'delete_macro', 'capture_point', 'capture_corner', 'import_image']) {
     api[name] = async () => ({ ok: false, error: 'No disponible en la vista previa.' });

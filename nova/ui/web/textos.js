@@ -1909,5 +1909,24 @@ window.NOVA_TEXTS = {
 "Tell me when a new version is out (checks GitHub; sends nothing about you)",
 "Mich benachrichtigen, wenn eine neue Version da ist (prüft GitHub; sendet nichts über dich)",
 "Me prévenir quand une nouvelle version sort (consulte GitHub ; n'envoie rien sur toi)"
-]
+],
+"Buscar en el historial…": ["Search history…", "Verlauf durchsuchen…", "Rechercher dans l'historique…"],
+"Comprobando…": ["Checking…", "Wird geprüft…", "Vérification…"],
+"Comprobar ahora": ["Check now", "Jetzt prüfen", "Vérifier maintenant"],
+"Comprueba que Ollama, los modelos y las librerías funcionan en este equipo. No cierra nada ni cambia tu configuración.": ["Checks that Ollama, the models and the libraries work on this computer. It closes nothing and does not change your settings.", "Prüft, ob Ollama, die Modelle und die Bibliotheken auf diesem Computer funktionieren. Es schließt nichts und ändert deine Einstellungen nicht.", "Vérifie qu'Ollama, les modèles et les bibliothèques fonctionnent sur cet ordinateur. Rien n'est fermé et tes réglages ne changent pas."],
+"Diagnóstico": ["Diagnostics", "Diagnose", "Diagnostic"],
+"No se comprueban aquí: {0}. Pruébalos con sus botones.": ["Not checked here: {0}. Test them with their own buttons.", "Hier nicht geprüft: {0}. Prüfe sie mit ihren eigenen Schaltflächen.", "Non vérifiés ici : {0}. Teste-les avec leurs propres boutons."],
+"Nuevo chat": ["New chat", "Neuer Chat", "Nouveau chat"],
+"Repetir": ["Repeat", "Wiederholen", "Répéter"],
+"Todos los chats": ["All chats", "Alle Chats", "Tous les chats"],
+"orden directa": ["direct command", "Direktbefehl", "commande directe"],
+"macro": ["macro", "Makro", "macro"],
+"Interfaz": ["Interface", "Oberfläche", "Interface"],
+"Modelo de voz": ["Voice model", "Sprachmodell", "Modèle vocal"],
+"Ollama y modelos": ["Ollama and models", "Ollama und Modelle", "Ollama et modèles"],
+"Voz de salida": ["Speech output", "Sprachausgabe", "Sortie vocale"],
+"Voz natural y oído mejorado": ["Natural voice and improved hearing", "Natürliche Stimme und verbessertes Gehör", "Voix naturelle et oreille améliorée"],
+"Pantalla": ["Screen", "Bildschirm", "Écran"],
+"Chat principal": ["Main chat", "Hauptchat", "Chat principal"],
+"Chat nuevo": ["New chat", "Neuer Chat", "Nouveau chat"]
 };

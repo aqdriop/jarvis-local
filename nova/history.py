@@ -18,13 +18,16 @@ class History:
         self.path = Path(path)
         self._lock = threading.Lock()
 
-    def add(self, command: str, result: str, status: str = "ok", source: str = "texto") -> dict:
+    def add(self, command: str, result: str, status: str = "ok", source: str = "texto",
+            chat: str = "principal", via: str = "") -> dict:
         entry = {
             "fecha": datetime.now().isoformat(sep=" ", timespec="seconds"),
             "origen": source,
             "comando": command,
             "resultado": result,
             "estado": status,
+            "chat": chat,
+            "via": via,  # cómo se resolvió: orden directa, IA, macro, agenda…
         }
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -52,6 +55,23 @@ class History:
                 if len(result) >= limit:
                     break
         return result
+
+    def search(self, text: str = "", only_errors: bool = False, chat: str = "", limit: int = 300) -> list[dict]:
+        """Entradas que contienen el texto, más recientes primero. Sin texto, todas."""
+        needle = " ".join(str(text).lower().split())
+        found = []
+        for entry in self.entries(limit=10**6):
+            if only_errors and entry.get("estado") != "error":
+                continue
+            if chat and entry.get("chat", "principal") != chat:
+                continue
+            haystack = f"{entry.get('comando', '')} {entry.get('resultado', '')} {entry.get('origen', '')}".lower()
+            if needle and needle not in haystack:
+                continue
+            found.append(entry)
+            if len(found) >= limit:
+                break
+        return found
 
     def clear(self) -> None:
         with self._lock:

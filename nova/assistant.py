@@ -11,6 +11,7 @@ from . import files, natural, ollama_client, win32
 from .actions import ActionError, SystemActions
 from .agenda import Agenda
 from .agent import TOOLS, Agent
+from .chats import Chats
 from .config_manager import PROJECT_DIR, ConfigManager
 from .events import ConfirmRequest, EventBus
 from .history import History
@@ -52,13 +53,14 @@ class SentenceSplitter:
 class Assistant:
     def __init__(self, config: ConfigManager, events: EventBus, history: History | None = None,
                  actions: SystemActions | None = None, start_voice: bool = True,
-                 file_manager: files.FileManager | None = None):
+                 file_manager: files.FileManager | None = None, chats: Chats | None = None):
         self.config = config
         self.events = events
         self.history = history or History()
-        self.actions = actions or SystemActions(config)
         self.files = file_manager or files.FileManager(
             PROJECT_DIR / "datos", PROJECT_DIR, lambda: self.config.section("archivos")["permiso_protegidas"])
+        self.chats = chats or Chats(self.files.data_dir / "chats.json")
+        self.actions = actions or SystemActions(config)
         self._commands: queue.Queue = queue.Queue()
         self._cancel = threading.Event()
         self._closing = threading.Event()
@@ -141,7 +143,7 @@ class Assistant:
         text = f"Recordatorio: {item['texto']}{late}"
         self.events.emit("reminder", text)
         self.say(text)
-        self.record(f"Recordatorio {item['id']}", item["texto"], "ok", "agenda")
+        self.record(f"Recordatorio {item['id']}", item["texto"], "ok", "agenda", via="agenda")
 
     def _routine(self, routine: dict) -> None:
         self.run_routine(routine["nombre"], "agenda")
@@ -160,12 +162,40 @@ class Assistant:
         if speak and self.speaker:
             self.speaker.say(text)
 
-    def record(self, command: str, result: str, status: str, source: str) -> None:
+    def record(self, command: str, result: str, status: str, source: str, via: str = "") -> None:
+        chat = self.chats.current()
+        if source in ("texto", "voz"):
+            self.chats.name(chat, command)
         try:
-            self.history.add(command, result, status, source)
+            self.history.add(command, result, status, source, chat=chat, via=via)
         except OSError as exc:
             self.log(f"No se pudo guardar el historial: {exc}", "error")
         self.events.emit("action", command, result, status)
+
+    # --- Chats ---------------------------------------------------------------
+    def busy(self) -> bool:
+        return self._answering.is_set() or self.macro_running
+
+    def new_chat(self) -> str:
+        chat = self.chats.create()
+        self.agent.history = []
+        self.events.emit("chat_changed")
+        return chat["id"]
+
+    def open_chat(self, chat_id: str) -> bool:
+        if self.busy():
+            return False
+        if not self.chats.switch(chat_id):
+            return False
+        self.agent.restore([e for e in self.history.entries(3000) if e.get("chat", "principal") == chat_id])
+        self.events.emit("chat_changed")
+        return True
+
+    def chat_entries(self, limit: int = 60) -> list[dict]:
+        """Las entradas del chat actual, de la más antigua a la más reciente."""
+        current = self.chats.current()
+        found = self.history.search(chat=current, limit=limit)
+        return list(reversed(found))
 
     # --- Ollama -------------------------------------------------------------
     def _build_ollama(self) -> None:
@@ -328,7 +358,7 @@ class Assistant:
         if intent and intent.action == "cancel":
             self.cancel_all()
             self.say("Cancelado.", speak=False)
-            self.record(text, "Cancelado.", "cancelado", source)
+            self.record(text, "Cancelado.", "cancelado", source, via="orden directa")
             return
         self._commands.put((text, source))
 
@@ -378,7 +408,7 @@ class Assistant:
         elif intent.action == "clarify":
             self._pending = intent.pending
             self.say(intent.target)
-            self.record(text, intent.target, "aclaración", source)
+            self.record(text, intent.target, "aclaración", source, via="aclaración")
         else:
             self.execute(intent, text, source)
 
@@ -446,7 +476,7 @@ class Assistant:
         if shown:
             self.terminal(shown, result, status)
         self.say(result)
-        self.record(command, result, status, source)
+        self.record(command, result, status, source, via="orden directa")
 
     def _equivalent(self, intent: Intent) -> str:
         """Comando de PowerShell que haría lo mismo, para la Terminal."""
@@ -514,7 +544,7 @@ class Assistant:
             self.events.emit("macro_end", key, status, result)
             # No se lee en voz alta un error largo completo.
             self.say(result)
-            self.record(command, result, status, source)
+            self.record(command, result, status, source, via="macro")
 
         self._macro_thread = threading.Thread(target=task, daemon=True, name="macro")
         self._macro_thread.start()
@@ -601,15 +631,15 @@ class Assistant:
                 end_stream()
                 self._answering.clear()
                 self.events.emit("agent_end")
-            self.record(text, answer[:2000], status, source)
+            self.record(text, answer[:2000], status, source, via="IA")
         except ollama_client.Cancelled:
-            self.record(text, "Respuesta cancelada.", "cancelado", source)
+            self.record(text, "Respuesta cancelada.", "cancelado", source, via="IA")
         except ollama_client.OllamaError as exc:
             message = str(exc)
             if "does not support tools" in message:
                 message = f"El modelo «{model}» no sabe usar herramientas. Elige otro en Configuración → IA local."
             self.say(message)
-            self.record(text, message, "error", source)
+            self.record(text, message, "error", source, via="IA")
 
     # --- Cierre -------------------------------------------------------------------
     def shutdown(self) -> None:

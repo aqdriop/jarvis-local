@@ -59,6 +59,10 @@
           <header class="chat-head">
             <button type="button" class="avatar big" id="openWorkspace" title="Abrir mi taller"><svg><use href="#logo"/></svg></button>
             <div><h1>Hola, soy <span class="electric">Nova</span></h1><p>Pídeme algo por voz o por escrito. Toca mi logo para verme trabajar.</p></div>
+            <div class="chat-tools">
+              <select id="chatSelect" aria-label="Chat"></select>
+              <button type="button" id="newChat">Nuevo chat</button>
+            </div>
           </header>
           <div id="chat" aria-live="polite"></div>
           <div class="suggestions" id="suggestions"></div>
@@ -134,6 +138,7 @@
           <button data-tab="memory">Memoria</button>
           <button data-tab="files">Archivos</button>
           <button data-tab="look">Apariencia</button>
+          <button data-tab="diag">Diagnóstico</button>
         </div>
         <div class="panel glass scroll">
           <div class="tab active" id="tab-voz">
@@ -236,6 +241,12 @@
               <input id="calibration" readonly placeholder="Resultado para copiar en la macro">
             </div>
           </div>
+          <div class="tab" id="tab-diag">
+            <p class="muted">Comprueba que Ollama, los modelos y las librerías funcionan en este equipo. No cierra nada ni cambia tu configuración.</p>
+            <div class="buttons"><button id="runDiag" class="primary">Comprobar ahora</button></div>
+            <ul id="diagList"></ul>
+            <p id="diagNote" class="muted"></p>
+          </div>
           <div class="tab" id="tab-look">
             <label>Idioma de los menús<select id="uiLanguage"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option></select></label>
             <label class="switch"><input type="checkbox" id="autostart"><span></span><b>Iniciar con Windows, escondida junto al reloj</b></label>
@@ -258,6 +269,10 @@
             <button id="clearHistory" class="danger">Borrar</button>
           </div>
         </header>
+        <div class="history-tools">
+          <input id="historySearch" type="search" placeholder="Buscar en el historial…">
+          <select id="historyChat" aria-label="Chat"></select>
+        </div>
         <div id="history" class="scroll"></div>
       </section>
 
