@@ -440,3 +440,15 @@ kbd { padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(140, 160, 255
 
 /* Los nombres del menú son más largos en otros idiomas. */
 :root:not(:lang(es)) #nav button { white-space: normal; text-align: left; line-height: 1.15; font-size: .82rem; }
+
+/* Chats e historial */
+.chat-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.chat-tools select { max-width: 200px; }
+.history-tools { display: flex; gap: 10px; margin: 0 0 14px; }
+.history-tools input { flex: 1; }
+.history-tools select { max-width: 220px; }
+.entry .via { color: var(--b); }
+.entry .repeat { margin-top: 8px; }
+#diagList { list-style: none; font-size: 13px; }
+#diagList li { padding: 4px 0 4px 12px; border-left: 2px solid var(--violet); margin-bottom: 4px; overflow-wrap: anywhere; }
+#diagList li.error { border-color: var(--red); color: #ffc2cc; }

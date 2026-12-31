@@ -79,7 +79,40 @@ class Api:
             if self._config.section("interfaz").get("avisar_versiones"):
                 self.check_updates()
         return {"version": __version__, "config": self._config.snapshot(),
-                "history": self._assistant.history.entries(200), "hidden": bool(getattr(self._host, "hidden", False))}
+                "history": self._assistant.history.entries(200), "hidden": bool(getattr(self._host, "hidden", False)),
+                **self.chat_state()}
+
+    def chat_state(self) -> dict:
+        a = self._assistant
+        return {"chats": a.chats.list(), "chat": a.chats.current(), "chat_entries": a.chat_entries()}
+
+    def new_chat(self) -> dict:
+        if self._assistant.busy():
+            return {"ok": False, "error": "Espera a que Nova termine antes de abrir otro chat.", **self.chat_state()}
+        self._assistant.new_chat()
+        return {"ok": True, **self.chat_state()}
+
+    def open_chat(self, chat_id: str) -> dict:
+        if not self._assistant.open_chat(str(chat_id)):
+            error = "Espera a que Nova termine antes de cambiar de chat." if self._assistant.busy() else "Ese chat no existe."
+            return {"ok": False, "error": error, **self.chat_state()}
+        return {"ok": True, **self.chat_state()}
+
+    def search_history(self, text: str = "", only_errors: bool = False, chat: str = "") -> list:
+        return self._assistant.history.search(str(text)[:200], bool(only_errors), str(chat or ""))
+
+    def run_diagnostics(self) -> None:
+        """Comprueba la instalación sin cerrar nada. El resultado llega como suceso «diagnostic»."""
+        def task() -> None:
+            from .. import diagnostico
+
+            try:
+                results = diagnostico.run_checks(self._config, skip=diagnostico.EN_USO)
+            except Exception as exc:  # no debe dejar la pantalla pillada
+                results = [("Diagnóstico", False, str(exc))]
+            self._events.emit("diagnostic", results, list(diagnostico.EN_USO))
+
+        threading.Thread(target=task, daemon=True, name="nova-diagnostico").start()
 
     def poll(self) -> list:
         """Espera (hasta 1 s) y devuelve los sucesos pendientes para pintarlos."""

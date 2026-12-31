@@ -41,3 +41,18 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Run]
 Filename: "{app}\NovaAI.exe"; Description: "{cm:LaunchProgram,Nova AI}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Al desinstalar se pregunta si se borran también los datos. Por defecto se conservan.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    if MsgBox('¿Borrar también tu configuración, historial, chats, memoria, macros e imágenes de Nova AI?' + #13#10 + #13#10 +
+              'Si pulsas No, se conservan para la próxima instalación.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      DelTree(ExpandConstant('{app}\datos'), True, True, True);
+      DelTree(ExpandConstant('{app}\imagenes'), True, True, True);
+      DeleteFile(ExpandConstant('{app}\config.json'));
+      RemoveDir(ExpandConstant('{app}'));
+    end;
+end;

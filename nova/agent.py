@@ -154,6 +154,13 @@ class Agent:
         lines.append(f"Fecha y hora: {datetime.now():%d/%m/%Y %H:%M}.")
         return "\n".join(lines)
 
+    def restore(self, entries: list[dict]) -> None:
+        """Al cambiar de chat, la IA recuerda las últimas respuestas de ese chat (entradas más recientes primero)."""
+        turns = [[{"role": "user", "content": e["comando"]}, {"role": "assistant", "content": e["resultado"]}]
+                 for e in reversed(entries)
+                 if e.get("via") == "IA" and e.get("estado") == "ok" and e.get("comando") and e.get("resultado")]
+        self.history = turns[-3:]
+
     def messages(self, text: str) -> list[dict]:
         return [{"role": "system", "content": f"{SYSTEM}\n\n{self.context()}"},
                 *(message for turn in self.history for message in turn),
